@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:camera/camera.dart';
 import '../providers/app_state.dart';
 import '../models/types.dart';
 
@@ -156,7 +157,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
                 ).copyWith(
                   backgroundColor: _isDetecting
                       ? null
-                      : MaterialStateProperty.all(Colors.transparent),
+                      : WidgetStateProperty.all(Colors.transparent),
                 ),
                 child: Ink(
                   decoration: BoxDecoration(
@@ -272,15 +273,121 @@ class _CameraView extends StatefulWidget {
   State<_CameraView> createState() => _CameraViewState();
 }
 
-class _CameraViewState extends State<_CameraView> {
+class _CameraViewState extends State<_CameraView> with WidgetsBindingObserver {
   Timer? _timer;
   final List<String> _mockSigns = ['Hello', 'Thank you', 'Please', 'Help', 'Yes', 'No'];
   final _random = Random();
 
+  List<CameraDescription> _cameras = [];
+  CameraController? _controller;
+  bool _isCameraInitialized = false;
+  String? _cameraError;
+  int _selectedCameraIndex = 0;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _initCameras();
     _checkDetection();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final CameraController? cameraController = _controller;
+
+    if (cameraController == null || !cameraController.value.isInitialized) {
+      return;
+    }
+
+    if (state == AppLifecycleState.inactive) {
+      cameraController.dispose();
+      if (mounted) {
+        setState(() {
+          _isCameraInitialized = false;
+        });
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      _initializeCamera(cameraController.description);
+    }
+  }
+
+  Future<void> _initCameras() async {
+    try {
+      final cameras = await availableCameras();
+      if (mounted) {
+        setState(() {
+          _cameras = cameras;
+        });
+        if (cameras.isNotEmpty) {
+          int frontCameraIndex = cameras.indexWhere(
+              (c) => c.lensDirection == CameraLensDirection.front);
+          _selectedCameraIndex = frontCameraIndex != -1 ? frontCameraIndex : 0;
+          await _initializeCamera(cameras[_selectedCameraIndex]);
+        } else {
+          setState(() {
+            _cameraError = 'No physical cameras detected on this device.';
+          });
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _cameraError = 'Failed to load cameras: $e';
+        });
+      }
+    }
+  }
+
+  Future<void> _initializeCamera(CameraDescription cameraDescription) async {
+    final oldController = _controller;
+    if (oldController != null) {
+      _controller = null;
+      await oldController.dispose();
+    }
+
+    final controller = CameraController(
+      cameraDescription,
+      ResolutionPreset.medium,
+      enableAudio: false,
+    );
+
+    _controller = controller;
+
+    try {
+      await controller.initialize();
+      if (mounted) {
+        setState(() {
+          _isCameraInitialized = true;
+          _cameraError = null;
+        });
+      }
+    } on CameraException catch (e) {
+      if (mounted) {
+        setState(() {
+          _isCameraInitialized = false;
+          _cameraError = e.description ?? 'Camera initialization failed: ${e.code}';
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isCameraInitialized = false;
+          _cameraError = 'Error: $e';
+        });
+      }
+    }
+  }
+
+  Future<void> _rotateCamera() async {
+    if (_cameras.length < 2) return;
+
+    setState(() {
+      _isCameraInitialized = false;
+      _selectedCameraIndex = (_selectedCameraIndex + 1) % _cameras.length;
+    });
+
+    await _initializeCamera(_cameras[_selectedCameraIndex]);
   }
 
   @override
@@ -302,8 +409,70 @@ class _CameraViewState extends State<_CameraView> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _controller?.dispose();
     _timer?.cancel();
     super.dispose();
+  }
+
+  Widget _buildCameraPreview() {
+    if (_cameraError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.videocam_off_outlined,
+                size: 48,
+                color: Colors.redAccent,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                _cameraError!,
+                style: const TextStyle(color: Colors.white70, fontSize: 14),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                onPressed: _initCameras,
+                icon: const Icon(LucideIcons.refreshCw, size: 14),
+                label: const Text('Retry Camera Detection'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF2563EB),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final controller = _controller;
+    if (controller == null || !_isCameraInitialized) {
+      return const Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            CircularProgressIndicator(
+              valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF2563EB)),
+            ),
+            SizedBox(height: 16),
+            Text(
+              'Initializing Camera...',
+              style: TextStyle(color: Colors.white70, fontSize: 14),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return CameraPreview(controller);
   }
 
   @override
@@ -322,100 +491,116 @@ class _CameraViewState extends State<_CameraView> {
             ),
           ],
         ),
-        child: Stack(
-          children: [
-            // Main Camera Placeholder
-            Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 192,
-                    height: 192,
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: const Color(0xFF475569), // slate-600
-                        width: 2,
-                        style: BorderStyle.solid,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // 1. Camera Preview or Error/Loading Widget
+              _buildCameraPreview(),
+
+              // 2. Corner markers Overlay (Only if camera is successfully running)
+              if (_isCameraInitialized)
+                IgnorePointer(
+                  child: Center(
+                    child: Container(
+                      width: 192,
+                      height: 192,
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: Colors.white24,
+                          width: 1,
+                          style: BorderStyle.solid,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                      borderRadius: BorderRadius.circular(16),
+                      child: Stack(
+                        children: [
+                          Positioned(
+                            top: -2, left: -2,
+                            child: Container(width: 16, height: 16, decoration: const BoxDecoration(border: Border(top: BorderSide(color: Colors.blue, width: 2), left: BorderSide(color: Colors.blue, width: 2)))),
+                          ),
+                          Positioned(
+                            top: -2, right: -2,
+                            child: Container(width: 16, height: 16, decoration: const BoxDecoration(border: Border(top: BorderSide(color: Colors.blue, width: 2), right: BorderSide(color: Colors.blue, width: 2)))),
+                          ),
+                          Positioned(
+                            bottom: -2, left: -2,
+                            child: Container(width: 16, height: 16, decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Colors.blue, width: 2), left: BorderSide(color: Colors.blue, width: 2)))),
+                          ),
+                          Positioned(
+                            bottom: -2, right: -2,
+                            child: Container(width: 16, height: 16, decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Colors.blue, width: 2), right: BorderSide(color: Colors.blue, width: 2)))),
+                          ),
+                        ],
+                      ),
                     ),
-                    child: Stack(
+                  ),
+                ),
+
+              // 3. Live Badge Overlay
+              if (widget.isDetecting)
+                Positioned(
+                  top: 16,
+                  right: 16,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade600,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Center(
-                          child: Icon(
-                            LucideIcons.camera,
-                            size: 64,
-                            color: Color(0xFF475569),
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
                           ),
                         ),
-                        // Corner Markers (simplified)
-                        Positioned(
-                          top: -2, left: -2,
-                          child: Container(width: 16, height: 16, decoration: const BoxDecoration(border: Border(top: BorderSide(color: Colors.blue, width: 2), left: BorderSide(color: Colors.blue, width: 2)))),
-                        ),
-                        Positioned(
-                          top: -2, right: -2,
-                          child: Container(width: 16, height: 16, decoration: const BoxDecoration(border: Border(top: BorderSide(color: Colors.blue, width: 2), right: BorderSide(color: Colors.blue, width: 2)))),
-                        ),
-                        Positioned(
-                          bottom: -2, left: -2,
-                          child: Container(width: 16, height: 16, decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Colors.blue, width: 2), left: BorderSide(color: Colors.blue, width: 2)))),
-                        ),
-                        Positioned(
-                          bottom: -2, right: -2,
-                          child: Container(width: 16, height: 16, decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Colors.blue, width: 2), right: BorderSide(color: Colors.blue, width: 2)))),
+                        const SizedBox(width: 4),
+                        const Text(
+                          'LIVE',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Position your hands in view',
-                    style: TextStyle(
-                      color: Color(0xFF94A3B8), // slate-400
-                      fontWeight: FontWeight.w500,
+                ),
+
+              // 4. Rotate Camera Button Overlay
+              if (_isCameraInitialized && _cameras.length > 1)
+                Positioned(
+                  bottom: 16,
+                  right: 16,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.black45,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white24),
+                      ),
+                      child: IconButton(
+                        icon: const Icon(
+                          Icons.flip_camera_ios_outlined,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                        tooltip: 'Rotate Camera',
+                        onPressed: _rotateCamera,
+                      ),
                     ),
                   ),
-                ],
-              ),
-            ),
-
-            // Live Badge
-            Positioned(
-              top: 16,
-              right: 16,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.red.shade600,
-                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const Text(
-                      'LIVE',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
