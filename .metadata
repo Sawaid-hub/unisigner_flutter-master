@@ -18,21 +18,6 @@ migration:
     - platform: android
       create_revision: 7d755d10933b6c7f7041436b17e8df4fc69df16d
       base_revision: 7d755d10933b6c7f7041436b17e8df4fc69df16d
-    - platform: ios
-      create_revision: 7d755d10933b6c7f7041436b17e8df4fc69df16d
-      base_revision: 7d755d10933b6c7f7041436b17e8df4fc69df16d
-    - platform: linux
-      create_revision: 7d755d10933b6c7f7041436b17e8df4fc69df16d
-      base_revision: 7d755d10933b6c7f7041436b17e8df4fc69df16d
-    - platform: macos
-      create_revision: 7d755d10933b6c7f7041436b17e8df4fc69df16d
-      base_revision: 7d755d10933b6c7f7041436b17e8df4fc69df16d
-    - platform: web
-      create_revision: 7d755d10933b6c7f7041436b17e8df4fc69df16d
-      base_revision: 7d755d10933b6c7f7041436b17e8df4fc69df16d
-    - platform: windows
-      create_revision: 7d755d10933b6c7f7041436b17e8df4fc69df16d
-      base_revision: 7d755d10933b6c7f7041436b17e8df4fc69df16d
 
   # User provided section
 

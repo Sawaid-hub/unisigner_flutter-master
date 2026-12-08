@@ -68,7 +68,5 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>This app needs camera access to detect sign language gestures.</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>This app needs microphone access to record audio with video translations.</string>
 </dict>
 </plist>

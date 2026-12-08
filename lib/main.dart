@@ -28,7 +28,7 @@ class UnisignerApp extends StatelessWidget {
     return Consumer<AppState>(
       builder: (context, appState, child) {
         return MaterialApp(
-          title: 'UNISIGNER FYF',
+          title: 'UNISIGNER',
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
             colorScheme: ColorScheme.fromSeed(
