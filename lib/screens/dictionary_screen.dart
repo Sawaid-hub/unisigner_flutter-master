@@ -4,79 +4,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../providers/app_state.dart';
 import '../models/types.dart';
 
-const List<SignEntry> _mockSigns = [
-  SignEntry(
-    id: '1',
-    word: 'Hello',
-    category: 'Greetings',
-    difficulty: 'beginner',
-    description: 'Wave your hand with palm facing forward',
-  ),
-  SignEntry(
-    id: '2',
-    word: 'Thank you',
-    category: 'Gratitude',
-    difficulty: 'beginner',
-    description: 'Touch fingers to chin, then move hand forward',
-  ),
-  SignEntry(
-    id: '3',
-    word: 'Please',
-    category: 'Courtesy',
-    difficulty: 'beginner',
-    description: 'Rub hand in circular motion on chest',
-  ),
-  SignEntry(
-    id: '4',
-    word: 'Yes',
-    category: 'Responses',
-    difficulty: 'beginner',
-    description: 'Nod fist up and down like nodding head',
-  ),
-  SignEntry(
-    id: '5',
-    word: 'No',
-    category: 'Responses',
-    difficulty: 'beginner',
-    description: 'Snap index and middle fingers together',
-  ),
-  SignEntry(
-    id: '6',
-    word: 'Help',
-    category: 'Emergency',
-    difficulty: 'beginner',
-    description: 'Place fist on open palm and lift together',
-  ),
-  SignEntry(
-    id: '7',
-    word: 'Sorry',
-    category: 'Emotions',
-    difficulty: 'beginner',
-    description: 'Rub fist in circular motion on chest',
-  ),
-  SignEntry(
-    id: '8',
-    word: 'Love',
-    category: 'Emotions',
-    difficulty: 'beginner',
-    description: 'Cross arms over chest',
-  ),
-  SignEntry(
-    id: '9',
-    word: 'Friend',
-    category: 'Relationships',
-    difficulty: 'intermediate',
-    description: 'Interlock index fingers twice, switching positions',
-  ),
-  SignEntry(
-    id: '10',
-    word: 'Family',
-    category: 'Relationships',
-    difficulty: 'intermediate',
-    description: 'Form F handshapes and circle around',
-  ),
-];
-
 class DictionaryScreen extends StatefulWidget {
   const DictionaryScreen({super.key});
 
@@ -217,9 +144,10 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
 
-    final signs = appState.signCatalogConfigured
-        ? appState.signEntries
-        : _mockSigns;
+    final signs = appState.signEntries;
+    final favoriteSigns = signs
+        .where((sign) => appState.signFavoriteIds.contains(sign.id))
+        .toList(growable: false);
     final filteredSigns = signs.where((sign) {
       final matchesSearch =
           sign.word.toLowerCase().contains(_searchQuery.toLowerCase()) ||
@@ -269,7 +197,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
           // Search Bar
           Container(
             padding: const EdgeInsets.all(16),
-            color: Colors.grey.shade50,
+            color: Theme.of(context).scaffoldBackgroundColor,
             child: TextField(
               onChanged: (val) {
                 setState(() {
@@ -280,7 +208,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                 hintText: 'Search signs...',
                 prefixIcon: const Icon(LucideIcons.search, color: Colors.grey),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: Theme.of(context).colorScheme.surface,
                 contentPadding: const EdgeInsets.symmetric(vertical: 0),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -296,7 +224,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
 
           // Tabs
           Container(
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.surface,
             child: const TabBar(
               labelColor: Colors.blue,
               unselectedLabelColor: Colors.grey,
@@ -319,7 +247,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                     // Categories
                     Container(
                       height: 56,
-                      color: Colors.white,
+                      color: Theme.of(context).colorScheme.surface,
                       child: ListView.builder(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.symmetric(
@@ -340,12 +268,14 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                                   _selectedCategory = category;
                                 });
                               },
-                              backgroundColor: Colors.white,
+                              backgroundColor: Theme.of(
+                                context,
+                              ).colorScheme.surface,
                               selectedColor: Colors.blue.shade600,
                               labelStyle: TextStyle(
                                 color: isSelected
                                     ? Colors.white
-                                    : Colors.black87,
+                                    : Theme.of(context).colorScheme.onSurface,
                               ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(20),
@@ -379,7 +309,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                           : filteredSigns.isEmpty
                           ? Center(
                               child: Text(
-                                appState.signCatalogConfigured
+                                _searchQuery.isEmpty && _selectedCategory == 'all'
                                     ? 'No reviewed signs are published yet.'
                                     : 'No signs match your search.',
                               ),
@@ -416,11 +346,18 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                                             ),
                                           ),
                                           child: Center(
-                                            child: Icon(
-                                              LucideIcons.play,
-                                              color: Colors.blue.shade600,
-                                              size: 32,
-                                            ),
+                                            child: sign.mediaPath == null
+                                                ? Icon(
+                                                    Icons.pan_tool_alt_outlined,
+                                                    color: Colors.blue.shade600,
+                                                    size: 32,
+                                                  )
+                                                : Image.network(
+                                                    sign.mediaPath!,
+                                                    fit: BoxFit.cover,
+                                                    errorBuilder: (_, _, _) =>
+                                                        const Icon(Icons.broken_image_outlined),
+                                                  ),
                                           ),
                                         ),
                                         const SizedBox(width: 16),
@@ -442,10 +379,24 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                                                           FontWeight.bold,
                                                     ),
                                                   ),
-                                                  const Icon(
-                                                    LucideIcons.star,
-                                                    size: 20,
-                                                    color: Colors.grey,
+                                                  IconButton(
+                                                    tooltip: appState.signFavoriteIds.contains(sign.id)
+                                                        ? 'Remove favorite'
+                                                        : 'Add favorite',
+                                                    onPressed: () {
+                                                      if (appState.backendRequiresSignIn) {
+                                                        appState.setCurrentScreen(Screen.account);
+                                                      } else {
+                                                        appState.toggleSignFavorite(sign.id);
+                                                      }
+                                                    },
+                                                    icon: Icon(
+                                                      LucideIcons.star,
+                                                      size: 20,
+                                                      color: appState.signFavoriteIds.contains(sign.id)
+                                                          ? Colors.amber.shade600
+                                                          : Colors.grey,
+                                                    ),
                                                   ),
                                                 ],
                                               ),
@@ -528,82 +479,32 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                 ),
 
                 // Favorites Tab
-                appState.signCatalogConfigured
-                    ? const Center(
-                        child: Text('Sign favorites are not available yet.'),
+                appState.signFavoritesLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : appState.backendRequiresSignIn
+                    ? Center(
+                        child: TextButton(
+                          onPressed: () => appState.setCurrentScreen(Screen.account),
+                          child: const Text('Sign in to view your favorites'),
+                        ),
                       )
+                    : appState.signFavoritesError != null
+                    ? Center(child: Text(appState.signFavoritesError!))
+                    : favoriteSigns.isEmpty
+                    ? const Center(child: Text('No favorite signs saved yet.'))
                     : ListView.builder(
                         padding: const EdgeInsets.all(16),
-                        itemCount: 3, // Mocking favorite signs
+                        itemCount: favoriteSigns.length,
                         itemBuilder: (context, index) {
-                          final sign = _mockSigns[index];
+                          final sign = favoriteSigns[index];
                           return Card(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            elevation: 1,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    width: 80,
-                                    height: 80,
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        colors: [
-                                          Colors.orange.shade100,
-                                          Colors.deepOrange.shade100,
-                                        ],
-                                      ),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Center(
-                                      child: Icon(
-                                        LucideIcons.play,
-                                        color: Colors.orange.shade600,
-                                        size: 32,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 16),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Text(
-                                              sign.word,
-                                              style: const TextStyle(
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                            Icon(
-                                              LucideIcons.star,
-                                              size: 20,
-                                              color: Colors.orange.shade500,
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          sign.description,
-                                          style: TextStyle(
-                                            color: Colors.grey.shade600,
-                                            fontSize: 13,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
+                            child: ListTile(
+                              title: Text(sign.word),
+                              subtitle: Text(sign.description),
+                              trailing: IconButton(
+                                tooltip: 'Remove favorite',
+                                onPressed: () => appState.toggleSignFavorite(sign.id),
+                                icon: const Icon(Icons.star, color: Colors.amber),
                               ),
                             ),
                           );

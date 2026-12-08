@@ -53,6 +53,21 @@ void main() {
       },
     );
 
+    test('persists dark mode and profile picture between app states', () async {
+      final state = await _newState();
+      await state.completeOnboarding();
+      state.setDarkMode(true);
+      await state.setProfileAvatarBase64('ZmFrZS1pbWFnZQ==');
+      await Future<void>.delayed(Duration.zero);
+
+      final restoredState = await _newState();
+      await Future<void>.delayed(Duration.zero);
+      expect(restoredState.darkMode, isTrue);
+      expect(restoredState.profileData.avatarBase64, 'ZmFrZS1pbWFnZQ==');
+      restoredState.dispose();
+      state.dispose();
+    });
+
     test('accepts every declared screen as the current destination', () async {
       final state = await _newState();
 

@@ -8,19 +8,17 @@ typedef SupabaseBackendInitializer =
       required String publishableKey,
     });
 
-Future<bool> initializeBackend({
+Future<void> initializeBackend({
   BackendConfig config = BackendConfig.fromEnvironment,
   SupabaseBackendInitializer? initialize,
 }) async {
   config.validate();
-  if (config.isDemoMode) return false;
 
   final initializeClient = initialize ?? _initializeSupabase;
   await initializeClient(
     url: config.normalizedUrl,
     publishableKey: config.normalizedPublishableKey,
   );
-  return true;
 }
 
 Future<void> _initializeSupabase({

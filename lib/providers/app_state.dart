@@ -13,12 +13,14 @@ class AppState extends ChangeNotifier {
     AuthRepository? authRepository,
     ProfileRepository? profileRepository,
     SignCatalogStore? signCatalogStore,
+    SignFavoriteStore? signFavoriteStore,
     SavedPhraseStore? savedPhraseStore,
     UserPreferencesStore? userPreferencesStore,
     TranslationHistoryStore? translationHistoryStore,
   }) : _authRepository = authRepository,
        _profileRepository = profileRepository,
        _signCatalogStore = signCatalogStore,
+       _signFavoriteStore = signFavoriteStore,
        _savedPhraseStore = savedPhraseStore,
        _userPreferencesStore = userPreferencesStore,
        _translationHistoryStore = translationHistoryStore {
@@ -43,55 +45,17 @@ class AppState extends ChangeNotifier {
   bool _shareAnalytics = false;
 
   ProfileData _profileData = ProfileData(
-    name: "John Doe",
-    email: "john.doe@email.com",
-    initials: "JD",
+    name: 'Guest',
+    email: '',
+    initials: 'G',
   );
-
-  final UserStats _userStats = UserStats(
-    totalTranslations: 127,
-    signsLearned: 45,
-    streakDays: 7,
-    minutesUsed: 342,
-    favoriteLanguage: SignLanguage.psl,
-  );
-
-  List<SavedPhrase> _savedPhrases = [
-    SavedPhrase(
-      id: "1",
-      phrase: "Hello, how are you?",
-      category: "Greetings",
-      isFavorite: true,
-    ),
-    SavedPhrase(
-      id: "2",
-      phrase: "Thank you very much",
-      category: "Gratitude",
-      isFavorite: true,
-    ),
-    SavedPhrase(
-      id: "3",
-      phrase: "Nice to meet you",
-      category: "Greetings",
-      isFavorite: false,
-    ),
-    SavedPhrase(
-      id: "4",
-      phrase: "I need help",
-      category: "Emergency",
-      isFavorite: true,
-    ),
-    SavedPhrase(
-      id: "5",
-      phrase: "Where is the restroom?",
-      category: "Questions",
-      isFavorite: false,
-    ),
-  ];
+  List<SavedPhrase> _savedPhrases = [];
+  Set<String> _signFavoriteIds = {};
 
   final AuthRepository? _authRepository;
   final ProfileRepository? _profileRepository;
   final SignCatalogStore? _signCatalogStore;
+  final SignFavoriteStore? _signFavoriteStore;
   final SavedPhraseStore? _savedPhraseStore;
   final UserPreferencesStore? _userPreferencesStore;
   final TranslationHistoryStore? _translationHistoryStore;
@@ -108,6 +72,8 @@ class AppState extends ChangeNotifier {
   List<SignEntry> _signEntries = [];
   bool _signCatalogLoading = false;
   String? _signCatalogError;
+  String? _signFavoritesError;
+  bool _signFavoritesLoading = false;
 
   // Getters
   Screen get currentScreen => _currentScreen;
@@ -118,8 +84,10 @@ class AppState extends ChangeNotifier {
   bool get saveTranslationHistory => _saveTranslationHistory;
   bool get shareAnalytics => _shareAnalytics;
   ProfileData get profileData => _profileData;
-  UserStats get userStats => _userStats;
   List<SavedPhrase> get savedPhrases => _savedPhrases;
+  Set<String> get signFavoriteIds => Set.unmodifiable(_signFavoriteIds);
+  String? get signFavoritesError => _signFavoritesError;
+  bool get signFavoritesLoading => _signFavoritesLoading;
   bool get savedPhrasesLoading => _savedPhrasesLoading;
   String? get savedPhrasesError => _savedPhrasesError;
   bool get historyLoading => _historyLoading;
@@ -153,6 +121,9 @@ class AppState extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _hasCompletedOnboarding =
         prefs.getBool('unisigner_onboarding_completed') ?? false;
+    if (_authRepository == null || _authRepository.currentUser == null) {
+      _darkMode = prefs.getBool('unisigner_dark_mode') ?? false;
+    }
     notifyListeners();
   }
 
@@ -171,7 +142,19 @@ class AppState extends ChangeNotifier {
   void setDarkMode(bool value) {
     _darkMode = value;
     notifyListeners();
+    if (_authRepository == null || _authRepository.currentUser == null) {
+      unawaited(
+        SharedPreferences.getInstance().then(
+          (prefs) => prefs.setBool('unisigner_dark_mode', value),
+        ),
+      );
+    }
     unawaited(_persistPreference((store) => store.setDarkMode(value)));
+  }
+
+  void setProfileAvatarUrl(String value) {
+    _profileData.avatarUrl = value;
+    notifyListeners();
   }
 
   Future<void> setSaveTranslationHistory(bool value) async {
@@ -208,7 +191,6 @@ class AppState extends ChangeNotifier {
 
   Future<void> addMessage(Message message) async {
     _messages.insert(0, message);
-    _userStats.totalTranslations += 1;
     notifyListeners();
     if (_saveTranslationHistory &&
         _translationHistoryStore != null &&
@@ -231,8 +213,65 @@ class AppState extends ChangeNotifier {
     await Future.wait([
       refreshProfile(generation: generation),
       refreshSavedPhrases(generation: generation),
+      refreshSignFavorites(generation: generation),
       refreshUserPreferences(generation: generation),
     ]);
+  }
+
+  Future<void> refreshSignFavorites({int? generation}) async {
+    final store = _signFavoriteStore;
+    final requestGeneration = generation ?? _authGeneration;
+    final userId = _authRepository?.currentUser?.id;
+    if (store == null || userId == null) {
+      _signFavoriteIds = {};
+      _signFavoritesLoading = false;
+      _signFavoritesError = null;
+      notifyListeners();
+      return;
+    }
+
+    _signFavoritesLoading = true;
+    _signFavoritesError = null;
+    notifyListeners();
+    try {
+      final favoriteIds = await store.listMine();
+      if (!_isCurrentAccountRequest(requestGeneration, userId)) return;
+      _signFavoriteIds = favoriteIds;
+    } catch (_) {
+      if (!_isCurrentAccountRequest(requestGeneration, userId)) return;
+      _signFavoritesError = 'Could not load sign favorites. Please try again.';
+    } finally {
+      if (requestGeneration == _authGeneration) {
+        _signFavoritesLoading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> toggleSignFavorite(String signId) async {
+    final store = _signFavoriteStore;
+    final userId = _authRepository?.currentUser?.id;
+    if (store == null || userId == null) {
+      _signFavoritesError = 'Sign in to save sign favorites.';
+      notifyListeners();
+      return;
+    }
+    final requestGeneration = _authGeneration;
+    final isFavorite = _signFavoriteIds.contains(signId);
+    _signFavoritesError = null;
+    try {
+      await store.setFavorite(signId, !isFavorite);
+      if (!_isCurrentAccountRequest(requestGeneration, userId)) return;
+      if (isFavorite) {
+        _signFavoriteIds.remove(signId);
+      } else {
+        _signFavoriteIds.add(signId);
+      }
+    } catch (_) {
+      if (!_isCurrentAccountRequest(requestGeneration, userId)) return;
+      _signFavoritesError = 'Could not update that sign favorite.';
+    }
+    notifyListeners();
   }
 
   bool _isCurrentAccountRequest(int generation, String? userId) =>
@@ -276,6 +315,7 @@ class AppState extends ChangeNotifier {
       name: visibleName.isEmpty ? 'Guest' : visibleName,
       email: email,
       initials: initials.isEmpty ? 'G' : initials,
+      avatarUrl: user.userMetadata?['avatar_url'] as String?,
     );
     notifyListeners();
   }
@@ -289,7 +329,6 @@ class AppState extends ChangeNotifier {
     final requestGeneration = generation ?? _authGeneration;
     final userId = _authRepository?.currentUser?.id;
     if (_authRepository != null && _authRepository.currentUser == null) {
-      _darkMode = false;
       _saveTranslationHistory = false;
       _shareAnalytics = false;
       _messages.clear();
@@ -477,7 +516,7 @@ class AppState extends ChangeNotifier {
     final nextValue = !phrase.isFavorite;
     final store = _savedPhraseStore;
     if (store == null) {
-      phrase.isFavorite = nextValue;
+      _savedPhrasesError = 'Saved phrases are unavailable.';
       notifyListeners();
       return;
     }
@@ -501,7 +540,8 @@ class AppState extends ChangeNotifier {
     final normalizedCategory = SavedPhraseInput.normalizeCategory(category);
     final store = _savedPhraseStore;
     if (store == null) {
-      addPhrase(normalizedPhrase, normalizedCategory);
+      _savedPhrasesError = 'Saved phrases are unavailable.';
+      notifyListeners();
       return;
     }
 
@@ -524,7 +564,7 @@ class AppState extends ChangeNotifier {
     if (index < 0) return;
     final store = _savedPhraseStore;
     if (store == null) {
-      _savedPhrases.removeAt(index);
+      _savedPhrasesError = 'Saved phrases are unavailable.';
       notifyListeners();
       return;
     }
@@ -543,18 +583,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void addPhrase(String phrase, String category) {
-    final newPhrase = SavedPhrase(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
-      phrase: phrase,
-      category: category,
-      isFavorite: false,
-    );
-    _savedPhrases.insert(0, newPhrase);
-    notifyListeners();
-  }
-
   void saveProfile(ProfileData data) {
+    data.avatarUrl ??= _profileData.avatarUrl;
     _profileData = data;
     notifyListeners();
   }

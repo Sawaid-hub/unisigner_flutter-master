@@ -116,6 +116,38 @@ void main() {
     await tester.tap(find.text('Dark Mode'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(state.darkMode, isTrue);
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.themeMode, ThemeMode.dark);
+    state.dispose();
+  });
+
+  testWidgets('guest profile exposes a working sign-in route', (tester) async {
+    final state = await _readyState(screen: Screen.profile);
+    await tester.pumpWidget(_app(state));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    await tester.tap(find.text('Sign in or create an account'));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(state.currentScreen, Screen.account);
+    expect(
+      find.textContaining('Supabase is not configured.'),
+      findsOneWidget,
+    );
+    state.dispose();
+  });
+
+  testWidgets('profile picture control is interactive', (tester) async {
+    final state = await _readyState(screen: Screen.editProfile);
+    await tester.pumpWidget(_app(state));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Change profile picture'), findsOneWidget);
+    await tester.tap(find.text('Change profile picture'));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.text('Edit Profile'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     state.dispose();
   });
 

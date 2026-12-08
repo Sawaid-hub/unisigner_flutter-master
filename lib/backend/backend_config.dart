@@ -14,20 +14,13 @@ class BackendConfig {
   String get normalizedUrl => url.trim();
   String get normalizedPublishableKey => publishableKey.trim();
 
-  bool get hasAnyConfiguration =>
-      normalizedUrl.isNotEmpty || normalizedPublishableKey.isNotEmpty;
-
   bool get isConfigured =>
       normalizedUrl.isNotEmpty && normalizedPublishableKey.isNotEmpty;
 
-  bool get isDemoMode => !hasAnyConfiguration;
-
   void validate() {
-    if (!hasAnyConfiguration) return;
-
     if (!isConfigured) {
       throw const FormatException(
-        'Set both SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY, or leave both unset to run in demo mode.',
+        'Supabase is required. Set both SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY, or launch with scripts/run_local.ps1.',
       );
     }
 

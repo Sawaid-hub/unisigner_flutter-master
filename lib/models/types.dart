@@ -96,10 +96,12 @@ class ProfileData {
   String name;
   String email;
   String initials;
+  String? avatarUrl;
 
   ProfileData({
     required this.name,
     required this.email,
     required this.initials,
+    this.avatarUrl,
   });
 }

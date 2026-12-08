@@ -6,8 +6,8 @@ Work through these milestones in order. Each one should stay small enough to rev
 
 | # | Mini-goal | Status | Result / next step |
 | --- | --- | --- | --- |
-| 1 | Backend foundation | In progress | Flutter configuration, demo-mode bootstrap, versioned schema/RLS migration, local secret-file ignores, a pinned Supabase CLI, and targeted config/bootstrap/security tests are in place. Local Supabase execution is pending because Docker Engine is unavailable; hosted verification also needs a development project and its public config. |
-| 2 | Authentication and profiles | In progress | Added auth/profile repositories, sign-in/create-account/reset screens, sign-out, password change, and profile load/update wiring. Next: connect a development project and verify email, session, and profile flows end-to-end. |
+| 1 | Backend foundation | Verified locally | Docker Desktop and the local Supabase stack run. The migration is applied, database lint passes, the REST endpoint returns HTTP 200, and the configured Flutter app loads the backend dictionary empty state. A hosted production project is still a release setup task. |
+| 2 | Authentication and profiles | In progress | API checks passed locally for signup, profile creation, sign-in, own-profile update, RLS isolation, and sign-out. The Flutter app currently opens Profile in guest mode; a reachable sign-in route and authenticated UI/session flow still need verification. |
 | 3 | Persistent app data | In progress | Saved phrases, user preferences, opt-in translation history, and published dictionary reads have repository paths. Next: add reviewed content and verify live persistence. |
 | 4 | Privacy controls | In progress | History is off by default, writes require database opt-in, clear-history works, and a confirmed server-side account deletion flow is implemented. Next: add data export and verify deletion/retention against a live Supabase project. |
 | 5 | PSL recognition | Not started | Select and validate a PSL dataset/model; replace simulated recognition only after evaluation. |
@@ -15,14 +15,14 @@ Work through these milestones in order. Each one should stay small enough to rev
 
 ### Current working slice
 
-- The app starts in demo mode when both Supabase values are omitted; tests verify that demo mode does not initialize a network client.
-- If configured, the app initializes Supabase using `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
+- The app requires Supabase configuration at startup; missing settings show a setup screen instead of silently loading demo data.
+- The local PowerShell launcher starts Docker Supabase and initializes the app using its `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` values.
 - Configuration validation rejects partial values, privileged Supabase secret/service-role keys, non-HTTPS remote endpoints, URL credentials, query parameters, and fragments while allowing local HTTP and legacy anon keys.
 - A first migration defines profiles, preferences, signs, saved phrases, translation history, indexes, triggers, and RLS policies.
 - Local `.env` files and Supabase CLI temporary state are ignored by Git. Never put a service-role key in the Flutter app.
 - The Supabase CLI is pinned in `package.json`/`package-lock.json`; `README.md` documents local and hosted migration workflows.
-- Phase 1 remains open until the migration is applied and the configured app connects to a development Supabase project. This machine currently has no running Docker Engine, no CLI access token, and no configured Supabase project.
-- Current focus: finish phase 1 verification; do not advance the backend implementation sequence until its local checks pass and a development connection can be verified.
+- Phase 1 local development foundation is verified against a local Supabase stack. Hosted development/production projects are not configured yet and are not required for local iteration.
+- Current focus: finish the phase 2 account experience and session verification before moving to later backend milestones.
 
 #### Phase 1 verification record
 
@@ -30,8 +30,10 @@ Work through these milestones in order. Each one should stay small enough to rev
 - Passed: `flutter analyze` with no issues; `git diff --check`; Git ignore checks confirm `.env`, `.env.*`, `supabase/.temp/`, and `node_modules/` are ignored and no local secrets/config paths are tracked.
 - Passed: `flutter build web --release` in demo mode after the configuration hardening. This verifies the current Flutter app compiles for web without backend configuration; it is not a live Supabase connectivity check.
 - Fixed: the widget test helper previously awaited a zero-duration timer without advancing Flutter's fake clock, causing navigation tests to hang. The helper now awaits only the mocked preferences operation; offscreen taps and an ambiguous text finder were corrected, and the full suite passes.
-- Passed: Supabase CLI 3.5.0 runs from the pinned project dependency and reads `supabase/config.toml`; `supabase start` then stops because the Docker Engine API is unavailable. `supabase projects list` confirms this CLI has no login token.
-- Not yet verified: actual SQL migration application or a network connection to Supabase. Docker Engine is unavailable, `supabase projects list` reports no CLI access token, and no development Supabase project URL/key has been configured.
+- Passed: Supabase CLI 3.5.0 runs from the pinned project dependency and reads `supabase/config.toml`; Docker Desktop Engine runs the local Supabase stack.
+- Passed: the local migration is applied, `supabase db lint --local` reports no schema errors, and a REST read to the signs endpoint returns HTTP 200.
+- Passed: the Flutter web app, launched with local Supabase build-time values, loads the dictionary empty state from the backend. This confirms the app reaches the local API; the catalog is empty until reviewed PSL content is published.
+- Docker note: core database, auth, REST, storage, realtime, gateway, and Studio containers are running. The optional Vector log collector restarts because it cannot connect to Docker's log endpoint at `192.168.65.254:2375`; local database, REST, auth, and app checks passed despite this collector issue.
 
 ### Authentication mini-slice
 
@@ -41,7 +43,8 @@ Work through these milestones in order. Each one should stay small enough to rev
 - After sign-in, the account screen loads the user's profile row when available. Editing a signed-in user's display name writes to the profile table; email is read-only because it belongs to the auth account.
 - Password changes now re-authenticate with the current password before updating it.
 - Local email/password checks have unit tests. These do not replace Supabase-side validation or live integration tests.
-- Demo-mode profile edits remain local sample state. No live authentication or profile integration has been verified.
+- Verified against local Supabase: signup creates the auth user and profile row; password sign-in restores the same user; profile updates persist; a second account cannot read or update the first account's profile; sign-out succeeds. Temporary test accounts were deleted afterward.
+- The Flutter Profile screen currently displays the guest profile and profile editor. It does not expose an obvious sign-in entry point there, so authenticated UI/session restoration and profile editing through the app remain unverified; locate or add a clear route before considering this phase complete.
 
 ### Saved phrases mini-slice
 

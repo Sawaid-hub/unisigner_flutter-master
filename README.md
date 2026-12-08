@@ -43,16 +43,18 @@ android/, ios/, web/, ...   Flutter platform runner projects
 
 ## Run locally
 
-From the repository root:
+Unisigner requires Supabase configuration and no longer silently starts with sample data when the backend is missing. For local development, start Docker Desktop and use the launcher below. `flutter run` without Supabase settings displays a setup message instead of opening the app.
 
-```sh
+From the repository root, start the local backend and app with:
+
+```powershell
 flutter pub get
-flutter run
+.\scripts\run_local.ps1
 ```
 
 ### Run with the backend foundation
 
-The app stays in demo mode if no Supabase settings are provided. Once you have a development Supabase project, run with its project URL and **publishable** key:
+For a hosted development Supabase project, run with its project URL and **publishable** key:
 
 ```sh
 flutter run \
@@ -68,19 +70,23 @@ flutter run --dart-define=SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co --dar
 
 The initial schema migration is in `supabase/migrations/`. The Supabase CLI is pinned in `package.json` and `package-lock.json` so migration commands use the project version.
 
-For a local backend, install the CLI and start the local services (Docker Desktop must be running):
+For the local backend, start Docker Desktop, then run this PowerShell launcher from the repository root:
 
 ```powershell
-npm install
-npx supabase start
-npx supabase db reset
-npx supabase status
+.\scripts\run_local.ps1
 ```
 
-Use the local **publishable** key printed by `supabase status` with this PowerShell command. Replace the placeholder with the publishable key only; do not copy the local secret key into the app.
+The launcher starts Supabase, reads its local API URL and publishable key without printing them, and starts Flutter in Chrome with those values. When Flutter exits, it stops the local Supabase stack. To keep Supabase running after Flutter exits, add `-KeepSupabaseRunning`. To use another Flutter target, pass its device ID with `-Device`, for example `-Device emulator-5554`.
 
 ```powershell
-flutter run --dart-define=SUPABASE_URL=http://127.0.0.1:54321 --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_LOCAL_PUBLISHABLE_KEY
+.\scripts\run_local.ps1 -Device emulator-5554 -KeepSupabaseRunning
+```
+
+If PowerShell blocks running the script, allow scripts only for the current terminal session and run it again:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\scripts\run_local.ps1
 ```
 
 To apply migrations to a hosted development project, authenticate with the CLI and link that project:
@@ -114,7 +120,7 @@ flutter test
 flutter build apk
 ```
 
-The current test suite is only a starter counter test, so passing it would not confirm that the prototype's features work.
+The test suite covers backend configuration, authentication inputs, data repositories, privacy and security checks, app state, and key screen flows.
 
 ## Dependencies
 

@@ -4,17 +4,19 @@ import 'package:unisigner_flutter/backend/backend_config.dart';
 
 void main() {
   group('initializeBackend', () {
-    test('keeps demo mode offline without initializing Supabase', () async {
+    test('requires Supabase configuration before initializing', () async {
       var initialized = false;
 
-      final connected = await initializeBackend(
-        config: const BackendConfig(url: '', publishableKey: ''),
-        initialize: ({required url, required publishableKey}) async {
-          initialized = true;
-        },
+      await expectLater(
+        initializeBackend(
+          config: const BackendConfig(url: '', publishableKey: ''),
+          initialize: ({required url, required publishableKey}) async {
+            initialized = true;
+          },
+        ),
+        throwsFormatException,
       );
 
-      expect(connected, isFalse);
       expect(initialized, isFalse);
     });
 
@@ -22,7 +24,7 @@ void main() {
       String? initializedUrl;
       String? initializedKey;
 
-      final connected = await initializeBackend(
+      await initializeBackend(
         config: const BackendConfig(
           url: ' https://example.supabase.co ',
           publishableKey: ' public-key ',
@@ -33,7 +35,7 @@ void main() {
         },
       );
 
-      expect(connected, isTrue);
+      expect(initializedUrl, 'https://example.supabase.co');
       expect(initializedUrl, 'https://example.supabase.co');
       expect(initializedKey, 'public-key');
     });

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Authentication operations used by the app.
@@ -107,6 +109,30 @@ class ProfileRepository {
         .eq('id', user.id)
         .select()
         .single();
+  }
+
+  Future<String> uploadMyAvatar(
+    Uint8List bytes, {
+    required String contentType,
+  }) async {
+    final user = _client.auth.currentUser;
+    if (user == null) throw StateError('Sign in before changing your picture.');
+    const supportedTypes = {'image/jpeg', 'image/png', 'image/webp'};
+    if (!supportedTypes.contains(contentType) || bytes.isEmpty) {
+      throw const FormatException('Choose a JPEG, PNG, or WebP image.');
+    }
+    final path = '${user.id}/avatar';
+    await _client.storage.from('avatars').uploadBinary(
+      path,
+      bytes,
+      fileOptions: FileOptions(contentType: contentType, upsert: true),
+    );
+    final publicUrl = _client.storage.from('avatars').getPublicUrl(path);
+    final avatarUrl = '$publicUrl?v=${DateTime.now().millisecondsSinceEpoch}';
+    await _client.auth.updateUser(
+      UserAttributes(data: {'avatar_url': avatarUrl}),
+    );
+    return avatarUrl;
   }
 }
 

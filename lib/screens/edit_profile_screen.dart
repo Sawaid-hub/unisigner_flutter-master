@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../providers/app_state.dart';
@@ -15,6 +16,63 @@ class EditProfileScreen extends StatefulWidget {
 class _EditProfileScreenState extends State<EditProfileScreen> {
   late TextEditingController _nameController;
   late TextEditingController _emailController;
+  final ImagePicker _imagePicker = ImagePicker();
+  bool _pickingAvatar = false;
+
+  Future<void> _pickProfilePicture() async {
+    try {
+      if (context.read<AuthRepository?>()?.currentUser == null) {
+        context.read<AppState>().setCurrentScreen(Screen.account);
+        return;
+      }
+      setState(() => _pickingAvatar = true);
+      final image = await _imagePicker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 640,
+        maxHeight: 640,
+        imageQuality: 75,
+      );
+      if (image == null || !mounted) return;
+      final bytes = await image.readAsBytes();
+      if (!mounted) return;
+      final profiles = context.read<ProfileRepository?>();
+      if (profiles == null) throw StateError('Profile service is unavailable.');
+      final avatarUrl = await profiles.uploadMyAvatar(
+        bytes,
+        contentType: _imageContentType(bytes),
+      );
+      if (mounted) context.read<AppState>().setProfileAvatarUrl(avatarUrl);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not load that picture. Try another image.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _pickingAvatar = false);
+    }
+  }
+
+  String _imageContentType(List<int> bytes) {
+    if (bytes.length >= 8 &&
+        bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E &&
+        bytes[3] == 0x47) {
+      return 'image/png';
+    }
+    if (bytes.length >= 12 &&
+        bytes[0] == 0x52 && bytes[1] == 0x49 && bytes[2] == 0x46 &&
+        bytes[3] == 0x46 && bytes[8] == 0x57 && bytes[9] == 0x45 &&
+        bytes[10] == 0x42 && bytes[11] == 0x50) {
+      return 'image/webp';
+    }
+    if (bytes.length >= 3 &&
+        bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF) {
+      return 'image/jpeg';
+    }
+    throw const FormatException('Choose a JPEG, PNG, or WebP image.');
+  }
 
   @override
   void initState() {
@@ -127,7 +185,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         // Content
         Expanded(
           child: Container(
-            color: const Color(0xFFF8FAFC),
+            color: Theme.of(context).scaffoldBackgroundColor,
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -145,27 +203,35 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               CircleAvatar(
                                 radius: 48,
                                 backgroundColor: Colors.blue.shade600,
-                                child: Container(
-                                  decoration: const BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    gradient: LinearGradient(
-                                      colors: [
-                                        Color(0xFF3B82F6),
-                                        Color(0xFFA855F7),
-                                      ],
-                                    ),
-                                  ),
-                                  child: Center(
-                                    child: Text(
-                                      appState.profileData.initials,
-                                      style: const TextStyle(
-                                        fontSize: 32,
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
+                                backgroundImage:
+                                    appState.profileData.avatarUrl == null
+                                    ? null
+                                    : NetworkImage(
+                                        appState.profileData.avatarUrl!,
                                       ),
-                                    ),
-                                  ),
-                                ),
+                                child: appState.profileData.avatarUrl != null
+                                    ? null
+                                    : Container(
+                                        decoration: const BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          gradient: LinearGradient(
+                                            colors: [
+                                              Color(0xFF3B82F6),
+                                              Color(0xFFA855F7),
+                                            ],
+                                          ),
+                                        ),
+                                        child: Center(
+                                          child: Text(
+                                            appState.profileData.initials,
+                                            style: const TextStyle(
+                                              fontSize: 32,
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                               ),
                               Container(
                                 padding: const EdgeInsets.all(8),
@@ -186,9 +252,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             ],
                           ),
                           const SizedBox(height: 12),
-                          const Text(
-                            'Change profile picture',
-                            style: TextStyle(color: Colors.grey),
+                          TextButton.icon(
+                            onPressed: _pickingAvatar
+                                ? null
+                                : _pickProfilePicture,
+                            icon: _pickingAvatar
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Icon(Icons.photo_library_outlined),
+                            label: Text(
+                              _pickingAvatar
+                                  ? 'Loading picture…'
+                                  : 'Change profile picture',
+                            ),
                           ),
                         ],
                       ),
@@ -364,7 +445,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
           side: BorderSide(color: Colors.grey.shade300),
         ),
-        child: Text(label, style: const TextStyle(color: Colors.black87)),
+        child: Text(
+          label,
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+        ),
       ),
     );
   }

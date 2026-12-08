@@ -143,7 +143,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   child: Padding(
                     padding: EdgeInsets.all(20),
                     child: Text(
-                      'Account features are unavailable in demo mode. Configure the Supabase project settings to sign in or create an account.',
+                      'Supabase is not configured. Start the app with the local launcher or provide your project URL and publishable key.',
                     ),
                   ),
                 )

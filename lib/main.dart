@@ -20,44 +20,50 @@ import 'screens/account_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final backendReady = await initializeBackend();
+  try {
+    await initializeBackend();
+  } on FormatException catch (error) {
+    runApp(_BackendSetupRequiredApp(message: error.message));
+    return;
+  } catch (_) {
+    runApp(
+      const _BackendSetupRequiredApp(
+        message: 'Could not initialize Supabase. Check your local backend settings and try again.',
+      ),
+    );
+    return;
+  }
 
   runApp(
     MultiProvider(
       providers: [
         Provider<AuthRepository?>.value(
-          value: backendReady ? AuthRepository(Supabase.instance.client) : null,
+          value: AuthRepository(Supabase.instance.client),
         ),
         Provider<ProfileRepository?>.value(
-          value: backendReady
-              ? ProfileRepository(Supabase.instance.client)
-              : null,
+          value: ProfileRepository(Supabase.instance.client),
         ),
         Provider<SavedPhraseStore?>.value(
-          value: backendReady
-              ? SavedPhraseRepository(Supabase.instance.client)
-              : null,
+          value: SavedPhraseRepository(Supabase.instance.client),
         ),
         Provider<SignCatalogStore?>.value(
-          value: backendReady
-              ? SignCatalogRepository(Supabase.instance.client)
-              : null,
+          value: SignCatalogRepository(Supabase.instance.client),
+        ),
+        Provider<SignFavoriteStore?>.value(
+          value: SignFavoriteRepository(Supabase.instance.client),
         ),
         Provider<UserPreferencesStore?>.value(
-          value: backendReady
-              ? UserPreferencesRepository(Supabase.instance.client)
-              : null,
+          value: UserPreferencesRepository(Supabase.instance.client),
         ),
         Provider<TranslationHistoryStore?>.value(
-          value: backendReady
-              ? TranslationHistoryRepository(Supabase.instance.client)
-              : null,
+          value: TranslationHistoryRepository(Supabase.instance.client),
         ),
         ChangeNotifierProvider(
           create: (context) => AppState(
             authRepository: context.read<AuthRepository?>(),
             profileRepository: context.read<ProfileRepository?>(),
             signCatalogStore: context.read<SignCatalogStore?>(),
+            signFavoriteStore: context.read<SignFavoriteStore?>(),
             savedPhraseStore: context.read<SavedPhraseStore?>(),
             userPreferencesStore: context.read<UserPreferencesStore?>(),
             translationHistoryStore: context.read<TranslationHistoryStore?>(),
@@ -65,6 +71,43 @@ Future<void> main() async {
         ),
       ],
       child: const UnisignerApp(),
+    ),
+  );
+}
+
+class _BackendSetupRequiredApp extends StatelessWidget {
+  const _BackendSetupRequiredApp({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'UNISIGNER setup',
+    home: Scaffold(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Card(
+            margin: const EdgeInsets.all(24),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Supabase setup required', style: Theme.of(context).textTheme.headlineSmall),
+                  const SizedBox(height: 12),
+                  Text(message),
+                  const SizedBox(height: 16),
+                  const SelectableText(r'.\scripts\run_local.ps1'),
+                  const SizedBox(height: 8),
+                  const Text('Start Docker Desktop first. For hosted Supabase, provide the project URL and publishable key as build-time settings.'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     ),
   );
 }

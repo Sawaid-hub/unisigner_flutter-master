@@ -5,12 +5,11 @@ import 'package:unisigner_flutter/backend/backend_config.dart';
 
 void main() {
   group('BackendConfig', () {
-    test('allows demo mode when both values are empty', () {
+    test('requires both Supabase settings', () {
       const config = BackendConfig(url: '', publishableKey: '  ');
 
-      expect(config.isDemoMode, isTrue);
       expect(config.isConfigured, isFalse);
-      expect(config.validate, returnsNormally);
+      expect(config.validate, throwsFormatException);
     });
 
     test('accepts a complete HTTPS configuration and trims whitespace', () {

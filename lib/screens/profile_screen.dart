@@ -14,8 +14,6 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   int _selectedView = 0; // 0: Profile, 1: Stats, 2: Settings
-  bool _notifications = true;
-  bool _soundEffects = true;
 
   Future<void> _handleAccountAction() async {
     final auth = context.read<AuthRepository?>();
@@ -46,7 +44,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
-    final userStats = appState.userStats;
     final profileData = appState.profileData;
     final messages = appState.messages;
 
@@ -85,7 +82,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
         // Tab Navigation
         Container(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           child: Row(
             children: [
               _buildTab(0, 'Profile'),
@@ -98,10 +95,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
         // Content
         Expanded(
           child: Container(
-            color: const Color(0xFFF8FAFC), // slate-50
+            color: Theme.of(context).scaffoldBackgroundColor,
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
-              child: _buildContent(appState, userStats, profileData, messages),
+              child: _buildContent(appState, profileData, messages),
             ),
           ),
         ),
@@ -144,15 +141,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildContent(
     AppState appState,
-    UserStats userStats,
     ProfileData profileData,
     List<Message> messages,
   ) {
     switch (_selectedView) {
       case 0:
-        return _buildProfileView(appState, userStats, profileData);
+        return _buildProfileView(appState, profileData);
       case 1:
-        return _buildStatsView(userStats, messages);
+        return _buildStatsView(appState, messages);
       case 2:
         return _buildSettingsView(appState);
       default:
@@ -160,304 +156,160 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  Widget _buildProfileView(
-    AppState appState,
-    UserStats userStats,
-    ProfileData profileData,
-  ) {
+  Widget _buildProfileView(AppState appState, ProfileData profileData) {
+    final signedIn = context.read<AuthRepository?>()?.currentUser != null;
     return Column(
       children: [
         Card(
-          elevation: 1,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
           child: Container(
             width: double.infinity,
             padding: const EdgeInsets.all(24),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [Colors.blue.shade50, Colors.purple.shade50],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
+                colors: [
+                  Theme.of(context).colorScheme.surfaceContainerHighest,
+                  Theme.of(context).colorScheme.surface,
+                ],
               ),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.blue.shade100, width: 2),
             ),
             child: Column(
               children: [
                 CircleAvatar(
                   radius: 40,
                   backgroundColor: Colors.blue.shade600,
-                  child: Container(
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        colors: [Color(0xFF3B82F6), Color(0xFFA855F7)],
-                      ),
-                    ),
-                    child: Center(
-                      child: Text(
-                        profileData.initials,
-                        style: const TextStyle(
-                          fontSize: 24,
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
+                  backgroundImage: profileData.avatarUrl == null
+                      ? null
+                      : NetworkImage(profileData.avatarUrl!),
+                  child: profileData.avatarUrl == null
+                      ? Container(
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              colors: [Color(0xFF3B82F6), Color(0xFFA855F7)],
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              profileData.initials,
+                              style: const TextStyle(
+                                fontSize: 24,
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        )
+                      : null,
                 ),
                 const SizedBox(height: 12),
                 Text(
                   profileData.name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
-                    color: Colors.black87,
+                    color: Theme.of(context).colorScheme.onSurface,
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  profileData.email,
-                  style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
-                ),
+                if (profileData.email.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    profileData.email,
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+                ],
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
-                    onPressed: () {
-                      appState.setCurrentScreen(Screen.editProfile);
-                    },
-                    icon: const Icon(
-                      LucideIcons.user,
-                      size: 16,
-                      color: Colors.white,
+                    onPressed: () => appState.setCurrentScreen(
+                      signedIn ? Screen.editProfile : Screen.account,
                     ),
-                    label: const Text(
-                      'Edit Profile',
-                      style: TextStyle(color: Colors.white),
+                    icon: Icon(signedIn ? LucideIcons.user : Icons.login, color: Colors.white, size: 16),
+                    label: Text(
+                      signedIn ? 'Edit Profile' : 'Sign in or create an account',
+                      style: const TextStyle(color: Colors.white),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.transparent,
                       shadowColor: Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                   ),
-                ).wrapWithGradient(const [
-                  Color(0xFF2563EB),
-                  Color(0xFF9333EA),
-                ]),
+                ).wrapWithGradient(const [Color(0xFF2563EB), Color(0xFF9333EA)]),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: Card(
-                elevation: 1,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      Text(
-                        '${userStats.totalTranslations}',
-                        style: TextStyle(
-                          fontSize: 24,
-                          color: Colors.blue.shade600,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Total Translations',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey.shade600,
-                        ),
-                      ),
-                    ],
-                  ),
+        if (signedIn) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _activityCard(
+                  'Saved phrases',
+                  '${appState.savedPhrases.length}',
+                  Colors.blue.shade600,
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Card(
-                elevation: 1,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      Text(
-                        '${userStats.minutesUsed}',
-                        style: TextStyle(
-                          fontSize: 24,
-                          color: Colors.purple.shade600,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Minutes Used',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey.shade600,
-                        ),
-                      ),
-                    ],
-                  ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _activityCard(
+                  'Saved history',
+                  appState.saveTranslationHistory ? '${appState.messages.length}' : 'Off',
+                  Colors.purple.shade600,
                 ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ],
     );
   }
 
-  Widget _buildStatsView(UserStats userStats, List<Message> messages) {
+  Widget _buildStatsView(AppState appState, List<Message> messages) {
+    final signedIn = context.read<AuthRepository?>()?.currentUser != null;
+    if (!signedIn) {
+      return Center(
+        child: TextButton(
+          onPressed: () => appState.setCurrentScreen(Screen.account),
+          child: const Text('Sign in to view your account activity'),
+        ),
+      );
+    }
     return Column(
       children: [
         Card(
-          elevation: 1,
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Icon(
-                      LucideIcons.barChart3,
-                      size: 20,
-                      color: Colors.blue.shade600,
-                    ),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'Usage Overview',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.blue.shade50,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Column(
-                          children: [
-                            Text(
-                              '${userStats.totalTranslations}',
-                              style: TextStyle(
-                                fontSize: 24,
-                                color: Colors.blue.shade600,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            Text(
-                              'Translations',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey.shade600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.amber.shade50,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Column(
-                          children: [
-                            Text(
-                              '${userStats.minutesUsed}',
-                              style: TextStyle(
-                                fontSize: 24,
-                                color: Colors.amber.shade600,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            Text(
-                              'Minutes',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey.shade600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                Expanded(child: _activityCard('Saved phrases', '${appState.savedPhrases.length}', Colors.blue.shade600)),
+                const SizedBox(width: 12),
+                Expanded(child: _activityCard('Saved history', appState.saveTranslationHistory ? '${messages.length}' : 'Off', Colors.purple.shade600)),
               ],
             ),
           ),
         ),
         const SizedBox(height: 16),
         Card(
-          elevation: 1,
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Recent Activity',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
+                const Text('Recent saved history', style: TextStyle(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 12),
-                ...messages
-                    .take(5)
-                    .map(
-                      (msg) => Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade50,
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  msg.translation,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 14),
-                                ),
-                              ),
-                              Text(
-                                '${msg.timestamp.month}/${msg.timestamp.day}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.grey.shade500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
+                if (!appState.saveTranslationHistory)
+                  const Text('Translation history is off in Privacy settings.')
+                else if (messages.isEmpty)
+                  const Text('No saved translations yet.')
+                else
+                  ...messages.take(5).map((message) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(message.translation),
+                    subtitle: Text(message.timestamp.toLocal().toString()),
+                  )),
               ],
             ),
           ),
@@ -465,117 +317,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ],
     );
   }
+
+  Widget _activityCard(String label, String value, Color valueColor) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        children: [
+          Text(value, style: TextStyle(fontSize: 24, color: valueColor, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+          Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        ],
+      ),
+    ),
+  );
 
   Widget _buildSettingsView(AppState appState) {
     return Column(
       children: [
         Card(
-          elevation: 1,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      LucideIcons.globe,
-                      color: Colors.blue.shade600,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'Language Settings',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Preferred Sign Language',
-                    style: TextStyle(fontSize: 14),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey.shade300),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<SignLanguage>(
-                      isExpanded: true,
-                      value: appState.selectedLanguage,
-                      items: SignLanguage.values
-                          .map(
-                            (l) => DropdownMenuItem(
-                              value: l,
-                              child: Text(l.name.toUpperCase()),
-                            ),
-                          )
-                          .toList(),
-                      onChanged: (val) {
-                        if (val != null) appState.setSelectedLanguage(val);
-                      },
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 16),
-        Card(
-          elevation: 1,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      LucideIcons.bell,
-                      color: Colors.purple.shade600,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'Notifications',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                SwitchListTile(
-                  title: const Text(
-                    'Push Notifications',
-                    style: TextStyle(fontSize: 14),
-                  ),
-                  subtitle: const Text(
-                    'Receive daily reminders',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                  value: _notifications,
-                  onChanged: (val) => setState(() => _notifications = val),
-                  contentPadding: EdgeInsets.zero,
-                ),
-                SwitchListTile(
-                  title: const Text(
-                    'Sound Effects',
-                    style: TextStyle(fontSize: 14),
-                  ),
-                  subtitle: const Text(
-                    'Play sounds for actions',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                  value: _soundEffects,
-                  onChanged: (val) => setState(() => _soundEffects = val),
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ],
-            ),
+          child: const ListTile(
+            leading: Icon(Icons.language),
+            title: Text('Sign language'),
+            subtitle: Text('Pakistan Sign Language (PSL)'),
           ),
         ),
         const SizedBox(height: 16),
@@ -676,8 +439,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
       width: double.infinity,
       child: OutlinedButton.icon(
         onPressed: onTap,
-        icon: Icon(icon, size: 16, color: Colors.black54),
-        label: Text(label, style: const TextStyle(color: Colors.black87)),
+        icon: Icon(
+          icon,
+          size: 16,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+        label: Text(
+          label,
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
+        ),
         style: OutlinedButton.styleFrom(
           alignment: Alignment.centerLeft,
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
