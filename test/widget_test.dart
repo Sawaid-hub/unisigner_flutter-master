@@ -54,7 +54,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     final navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
-    navigation.onDestinationSelected(2);
+    navigation.onDestinationSelected?.call(2);
     await tester.pump(const Duration(milliseconds: 500));
     expect(state.currentScreen, Screen.dictionary);
     expect(find.text('Search signs...'), findsOneWidget);
@@ -62,7 +62,7 @@ void main() {
     final updatedNavigation = tester.widget<NavigationBar>(
       find.byType(NavigationBar),
     );
-    updatedNavigation.onDestinationSelected(0);
+    updatedNavigation.onDestinationSelected?.call(0);
     await tester.pump(const Duration(milliseconds: 500));
     expect(state.currentScreen, Screen.home);
     expect(find.text('Start Translation'), findsOneWidget);

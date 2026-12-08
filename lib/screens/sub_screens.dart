@@ -319,7 +319,7 @@ class _HelpSupportScreenState extends State<HelpSupportScreen> {
   final _faqs = [
     {'q': 'How do I start translating sign language?', 'a': 'Go to the Translator tab, position your hands in front of the camera, and tap "Start Sign Detection".'},
     {'q': 'Which sign languages are supported?', 'a': 'Currently, we support Pakistani Sign Language (PSL).'},
-    {'q': 'How accurate is the translation?', 'a': 'Our AI-powered translator achieves 95%+ accuracy for common signs.'},
+    {'q': 'Does the translator recognize signs yet?', 'a': 'Not yet. The camera screen currently simulates results with sample words and does not analyze camera images.'},
   ];
 
   @override
@@ -475,7 +475,12 @@ class AboutScreen extends StatelessWidget {
 
     return Column(
       children: [
-        _buildHeader(context, appState, 'About Unisigner', 'Bridging communication gaps'),
+        _buildHeader(
+          context,
+          appState,
+          'About Unisigner',
+          'A Pakistani Sign Language app prototype',
+        ),
         Expanded(
           child: Container(
             color: const Color(0xFFF8FAFC),
@@ -507,7 +512,10 @@ class AboutScreen extends StatelessWidget {
                           const SizedBox(height: 16),
                           const Text('Unisigner', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
                           const Text('Version 1.0.0', style: TextStyle(color: Colors.grey)),
-                          const Text('Real-time Sign Language Translator', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                          const Text(
+                            'Sign Language Communication Prototype',
+                            style: TextStyle(fontSize: 12, color: Colors.grey),
+                          ),
                         ],
                       ),
                     ),
@@ -524,12 +532,15 @@ class AboutScreen extends StatelessWidget {
                             children: [
                               Icon(LucideIcons.heart, color: Colors.red.shade500, size: 20),
                               const SizedBox(width: 8),
-                              const Text('Our Mission', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                              const Text(
+                                'About this project',
+                                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 12),
                           const Text(
-                            'Unisigner is dedicated to breaking down communication barriers between deaf and hearing individuals. We leverage cutting-edge AI technology to provide real-time sign language translation.',
+                            'Unisigner is a Flutter prototype exploring tools that may support communication between Deaf and hearing people. It focuses on Pakistani Sign Language (PSL) and brings together a camera preview, a sample sign dictionary, saved phrases, and translation history.',
                             style: TextStyle(color: Colors.black54, height: 1.5),
                           ),
                         ],
@@ -546,18 +557,47 @@ class AboutScreen extends StatelessWidget {
                         children: [
                           const Text('Key Features', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                           const SizedBox(height: 16),
-                          _buildFeatureItem(LucideIcons.globe, Colors.blue, 'Real-time Translation', 'Instant sign language to text'),
+                          _buildFeatureItem(LucideIcons.camera, Colors.blue, 'Camera Preview', 'View the camera feed on a supported device'),
                           const SizedBox(height: 12),
-                          _buildFeatureItem(LucideIcons.users, Colors.purple, 'Multiple Sign Languages', 'Support for PSL and more'),
+                          _buildFeatureItem(LucideIcons.book, Colors.purple, 'PSL Sample Dictionary', 'Search example signs by word and category'),
                           const SizedBox(height: 12),
-                          _buildFeatureItem(LucideIcons.award, Colors.green, 'AI-Powered Accuracy', '95%+ accuracy'),
+                          _buildFeatureItem(LucideIcons.messageSquare, Colors.green, 'Phrases and History', 'Favorite phrases and review translations in-session'),
                         ],
                       ),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text('© 2025 Unisigner. All rights reserved.', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                  const Text('Making communication accessible for everyone', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                  Card(
+                    color: Colors.amber.shade50,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(color: Colors.amber.shade200),
+                    ),
+                    child: const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Prototype status',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          SizedBox(height: 8),
+                          Text(
+                            'Sign detection is simulated with sample words. The app does not analyze camera frames or recognize signs yet. Most profile, phrase, and translation data is not saved between app launches.',
+                            style: TextStyle(color: Colors.black54, height: 1.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'A work in progress exploring accessible communication tools.',
+                    style: TextStyle(fontSize: 12, color: Colors.grey),
+                    textAlign: TextAlign.center,
+                  ),
                 ],
               ),
             ),

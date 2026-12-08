@@ -12,3 +12,8 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+
+# Keep the Gradle Wrapper in version control so local and CI builds can run.
+!/gradle/wrapper/gradle-wrapper.jar
+!/gradlew
+!/gradlew.bat
