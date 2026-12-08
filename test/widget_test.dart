@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unisigner_flutter/main.dart';
+import 'package:unisigner_flutter/models/types.dart';
 import 'package:unisigner_flutter/providers/app_state.dart';
 
 void main() {
@@ -29,7 +30,6 @@ void main() {
     expect(state.hasCompletedOnboarding, isTrue);
     expect(find.text('UNISIGNER'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
     state.dispose();
   });
 
@@ -43,7 +43,110 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('unisigner_onboarding_completed'), isTrue);
     expect(find.text('UNISIGNER'), findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
+    state.dispose();
+  });
+
+  testWidgets('navigation destination selects the matching screen', (
+    tester,
+  ) async {
+    final state = await _readyState();
+    await tester.pumpWidget(_app(state));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    final navigation = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    navigation.onDestinationSelected(2);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(state.currentScreen, Screen.dictionary);
+    expect(find.text('Search signs...'), findsOneWidget);
+
+    final updatedNavigation = tester.widget<NavigationBar>(
+      find.byType(NavigationBar),
+    );
+    updatedNavigation.onDestinationSelected(0);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(state.currentScreen, Screen.home);
+    expect(find.text('Start Translation'), findsOneWidget);
+    state.dispose();
+  });
+
+  testWidgets('dictionary search filters the sample sign list', (tester) async {
+    final state = await _readyState(screen: Screen.dictionary);
+    await tester.pumpWidget(_app(state));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'Help');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Help'), findsOneWidget);
+    expect(find.text('Hello'), findsNothing);
+    state.dispose();
+  });
+
+  testWidgets('profile edits update the displayed profile', (tester) async {
+    final state = await _readyState(screen: Screen.profile);
+    await tester.pumpWidget(_app(state));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Edit Profile'));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    await tester.enterText(find.byType(TextField).at(0), 'Ada Lovelace');
+    await tester.enterText(find.byType(TextField).at(1), 'ada@example.com');
+    await tester.tap(find.text('Save Changes'));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(state.profileData.name, 'Ada Lovelace');
+    expect(state.profileData.email, 'ada@example.com');
+    expect(state.profileData.initials, 'AL');
+    expect(find.text('Ada Lovelace'), findsOneWidget);
+    state.dispose();
+  });
+
+  testWidgets('profile theme switch changes app theme', (tester) async {
+    final state = await _readyState(screen: Screen.profile);
+    await tester.pumpWidget(_app(state));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Settings').last);
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(state.darkMode, isFalse);
+    await tester.tap(find.text('Dark Mode'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(state.darkMode, isTrue);
+    state.dispose();
+  });
+
+  testWidgets('all declared screens build without framework exceptions', (
+    tester,
+  ) async {
+    final state = await _readyState();
+    await tester.pumpWidget(_app(state));
+
+    const screens = <Screen, String>{
+      Screen.home: 'UNISIGNER',
+      Screen.translator: 'Translator',
+      Screen.dictionary: 'Search signs...',
+      Screen.profile: 'Manage your account & settings',
+      Screen.editProfile: 'Update your information',
+      Screen.changePassword: 'Update your security credentials',
+      Screen.privacySecurity: 'Manage your privacy settings',
+      Screen.helpSupport: 'Help & Support',
+      Screen.about: 'About Unisigner',
+    };
+
+    for (final entry in screens.entries) {
+      state.setCurrentScreen(entry.key);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        find.text(entry.value),
+        findsOneWidget,
+        reason: 'Screen ${entry.key} should render',
+      );
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Screen ${entry.key} should not throw',
+      );
+    }
     state.dispose();
   });
 }
@@ -53,3 +156,10 @@ Widget _app(AppState state) => ChangeNotifierProvider<AppState>.value(
   child: const UnisignerApp(),
 );
 
+Future<AppState> _readyState({Screen screen = Screen.home}) async {
+  final state = AppState();
+  await Future<void>.delayed(Duration.zero);
+  await state.completeOnboarding();
+  state.setCurrentScreen(screen);
+  return state;
+}
