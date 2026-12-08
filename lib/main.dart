@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import 'providers/app_state.dart';
 import 'models/types.dart';
 import 'widgets/bottom_nav.dart';
-
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/translator_screen.dart';
@@ -15,9 +14,7 @@ import 'screens/sub_screens.dart';
 void main() {
   runApp(
     MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (_) => AppState()),
-      ],
+      providers: [ChangeNotifierProvider(create: (_) => AppState())],
       child: const UnisignerApp(),
     ),
   );
@@ -102,7 +99,7 @@ class AppContainer extends StatelessWidget {
       Screen.home,
       Screen.translator,
       Screen.dictionary,
-      Screen.profile
+      Screen.profile,
     ].contains(appState.currentScreen);
 
     return Scaffold(
