@@ -40,7 +40,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
         language: context.read<AppState>().selectedLanguage,
       );
 
-      context.read<AppState>().addMessage(newMessage);
+      unawaited(context.read<AppState>().addMessage(newMessage));
       setState(() {
         _currentTranslation = '';
       });
@@ -57,7 +57,10 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
         Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFF2563EB), Color(0xFF9333EA)], // blue-600 to purple-600
+              colors: [
+                Color(0xFF2563EB),
+                Color(0xFF9333EA),
+              ], // blue-600 to purple-600
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
             ),
@@ -106,9 +109,7 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
                   _showHistory ? LucideIcons.x : LucideIcons.messageSquare,
                   color: Colors.white,
                 ),
-                style: IconButton.styleFrom(
-                  hoverColor: Colors.white24,
-                ),
+                style: IconButton.styleFrom(hoverColor: Colors.white24),
               ),
             ],
           ),
@@ -117,7 +118,12 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
         // Main Content
         Expanded(
           child: _showHistory
-              ? _ConversationHistory(messages: appState.messages)
+              ? _ConversationHistory(
+                  messages: appState.messages,
+                  isLoading: appState.historyLoading,
+                  error: appState.historyError,
+                  onRetry: appState.refreshTranslationHistory,
+                )
               : _TranslatorContent(
                   isDetecting: _isDetecting,
                   currentTranslation: _currentTranslation,
@@ -145,20 +151,25 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
                     _isDetecting = !_isDetecting;
                   });
                 },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _isDetecting ? Colors.red.shade50 : null,
-                  foregroundColor: _isDetecting ? Colors.red.shade600 : Colors.white,
-                  elevation: _isDetecting ? 0 : 2,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: _isDetecting ? BorderSide(color: Colors.red.shade200) : BorderSide.none,
-                  ),
-                  padding: EdgeInsets.zero,
-                ).copyWith(
-                  backgroundColor: _isDetecting
-                      ? null
-                      : WidgetStateProperty.all(Colors.transparent),
-                ),
+                style:
+                    ElevatedButton.styleFrom(
+                      backgroundColor: _isDetecting ? Colors.red.shade50 : null,
+                      foregroundColor: _isDetecting
+                          ? Colors.red.shade600
+                          : Colors.white,
+                      elevation: _isDetecting ? 0 : 2,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: _isDetecting
+                            ? BorderSide(color: Colors.red.shade200)
+                            : BorderSide.none,
+                      ),
+                      padding: EdgeInsets.zero,
+                    ).copyWith(
+                      backgroundColor: _isDetecting
+                          ? null
+                          : WidgetStateProperty.all(Colors.transparent),
+                    ),
                 child: Ink(
                   decoration: BoxDecoration(
                     gradient: _isDetecting
@@ -186,14 +197,25 @@ class _TranslatorScreenState extends State<TranslatorScreen> {
                           ),
                           const Text(
                             'Stop Detection',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ] else ...[
-                          const Icon(LucideIcons.refreshCw, size: 20, color: Colors.white),
+                          const Icon(
+                            LucideIcons.refreshCw,
+                            size: 20,
+                            color: Colors.white,
+                          ),
                           const SizedBox(width: 8),
                           const Text(
                             'Start Sign Detection',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.white),
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
                           ),
                         ],
                       ],
@@ -264,10 +286,7 @@ class _CameraView extends StatefulWidget {
   final bool isDetecting;
   final Function(String) onSignDetection;
 
-  const _CameraView({
-    required this.isDetecting,
-    required this.onSignDetection,
-  });
+  const _CameraView({required this.isDetecting, required this.onSignDetection});
 
   @override
   State<_CameraView> createState() => _CameraViewState();
@@ -275,7 +294,14 @@ class _CameraView extends StatefulWidget {
 
 class _CameraViewState extends State<_CameraView> with WidgetsBindingObserver {
   Timer? _timer;
-  final List<String> _mockSigns = ['Hello', 'Thank you', 'Please', 'Help', 'Yes', 'No'];
+  final List<String> _mockSigns = [
+    'Hello',
+    'Thank you',
+    'Please',
+    'Help',
+    'Yes',
+    'No',
+  ];
   final _random = Random();
 
   List<CameraDescription> _cameras = [];
@@ -321,7 +347,8 @@ class _CameraViewState extends State<_CameraView> with WidgetsBindingObserver {
         });
         if (cameras.isNotEmpty) {
           int frontCameraIndex = cameras.indexWhere(
-              (c) => c.lensDirection == CameraLensDirection.front);
+            (c) => c.lensDirection == CameraLensDirection.front,
+          );
           _selectedCameraIndex = frontCameraIndex != -1 ? frontCameraIndex : 0;
           await _initializeCamera(cameras[_selectedCameraIndex]);
         } else {
@@ -366,7 +393,8 @@ class _CameraViewState extends State<_CameraView> with WidgetsBindingObserver {
       if (mounted) {
         setState(() {
           _isCameraInitialized = false;
-          _cameraError = e.description ?? 'Camera initialization failed: ${e.code}';
+          _cameraError =
+              e.description ?? 'Camera initialization failed: ${e.code}';
         });
       }
     } catch (e) {
@@ -517,20 +545,78 @@ class _CameraViewState extends State<_CameraView> with WidgetsBindingObserver {
                       child: Stack(
                         children: [
                           Positioned(
-                            top: -2, left: -2,
-                            child: Container(width: 16, height: 16, decoration: const BoxDecoration(border: Border(top: BorderSide(color: Colors.blue, width: 2), left: BorderSide(color: Colors.blue, width: 2)))),
+                            top: -2,
+                            left: -2,
+                            child: Container(
+                              width: 16,
+                              height: 16,
+                              decoration: const BoxDecoration(
+                                border: Border(
+                                  top: BorderSide(color: Colors.blue, width: 2),
+                                  left: BorderSide(
+                                    color: Colors.blue,
+                                    width: 2,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                           Positioned(
-                            top: -2, right: -2,
-                            child: Container(width: 16, height: 16, decoration: const BoxDecoration(border: Border(top: BorderSide(color: Colors.blue, width: 2), right: BorderSide(color: Colors.blue, width: 2)))),
+                            top: -2,
+                            right: -2,
+                            child: Container(
+                              width: 16,
+                              height: 16,
+                              decoration: const BoxDecoration(
+                                border: Border(
+                                  top: BorderSide(color: Colors.blue, width: 2),
+                                  right: BorderSide(
+                                    color: Colors.blue,
+                                    width: 2,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                           Positioned(
-                            bottom: -2, left: -2,
-                            child: Container(width: 16, height: 16, decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Colors.blue, width: 2), left: BorderSide(color: Colors.blue, width: 2)))),
+                            bottom: -2,
+                            left: -2,
+                            child: Container(
+                              width: 16,
+                              height: 16,
+                              decoration: const BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: Colors.blue,
+                                    width: 2,
+                                  ),
+                                  left: BorderSide(
+                                    color: Colors.blue,
+                                    width: 2,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                           Positioned(
-                            bottom: -2, right: -2,
-                            child: Container(width: 16, height: 16, decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Colors.blue, width: 2), right: BorderSide(color: Colors.blue, width: 2)))),
+                            bottom: -2,
+                            right: -2,
+                            child: Container(
+                              width: 16,
+                              height: 16,
+                              decoration: const BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: Colors.blue,
+                                    width: 2,
+                                  ),
+                                  right: BorderSide(
+                                    color: Colors.blue,
+                                    width: 2,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -544,7 +630,10 @@ class _CameraViewState extends State<_CameraView> with WidgetsBindingObserver {
                   top: 16,
                   right: 16,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.red.shade600,
                       borderRadius: BorderRadius.circular(12),
@@ -660,14 +749,35 @@ class _TranslationDisplay extends StatelessWidget {
 
 class _ConversationHistory extends StatelessWidget {
   final List<Message> messages;
+  final bool isLoading;
+  final String? error;
+  final Future<void> Function() onRetry;
 
-  const _ConversationHistory({required this.messages});
+  const _ConversationHistory({
+    required this.messages,
+    required this.isLoading,
+    required this.error,
+    required this.onRetry,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       color: const Color(0xFFF8FAFC),
-      child: messages.isEmpty
+      child: isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : error != null
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(error!),
+                  const SizedBox(height: 8),
+                  TextButton(onPressed: onRetry, child: const Text('Retry')),
+                ],
+              ),
+            )
+          : messages.isEmpty
           ? Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -695,7 +805,9 @@ class _ConversationHistory extends StatelessWidget {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 16),
                   child: Row(
-                    mainAxisAlignment: isSign ? MainAxisAlignment.end : MainAxisAlignment.start,
+                    mainAxisAlignment: isSign
+                        ? MainAxisAlignment.end
+                        : MainAxisAlignment.start,
                     children: [
                       Container(
                         constraints: BoxConstraints(
@@ -705,10 +817,16 @@ class _ConversationHistory extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: isSign ? Colors.blue.shade600 : Colors.white,
                           borderRadius: BorderRadius.circular(16).copyWith(
-                            bottomRight: isSign ? Radius.zero : const Radius.circular(16),
-                            bottomLeft: isSign ? const Radius.circular(16) : Radius.zero,
+                            bottomRight: isSign
+                                ? Radius.zero
+                                : const Radius.circular(16),
+                            bottomLeft: isSign
+                                ? const Radius.circular(16)
+                                : Radius.zero,
                           ),
-                          border: isSign ? null : Border.all(color: Colors.grey.shade200),
+                          border: isSign
+                              ? null
+                              : Border.all(color: Colors.grey.shade200),
                           boxShadow: const [
                             BoxShadow(
                               color: Colors.black12,
@@ -743,7 +861,9 @@ class _ConversationHistory extends StatelessWidget {
                               '${msg.timestamp.hour.toString().padLeft(2, '0')}:${msg.timestamp.minute.toString().padLeft(2, '0')}',
                               style: TextStyle(
                                 fontSize: 10,
-                                color: isSign ? Colors.blue.shade200 : Colors.grey.shade400,
+                                color: isSign
+                                    ? Colors.blue.shade200
+                                    : Colors.grey.shade400,
                               ),
                             ),
                           ],

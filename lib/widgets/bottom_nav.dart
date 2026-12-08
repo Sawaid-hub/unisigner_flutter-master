@@ -23,6 +23,7 @@ class BottomNav extends StatelessWidget {
         currentIndex = 2;
         break;
       case Screen.profile:
+      case Screen.account:
       case Screen.editProfile:
       case Screen.changePassword:
       case Screen.privacySecurity:

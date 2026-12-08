@@ -3,21 +3,17 @@ enum Screen {
   translator,
   dictionary,
   profile,
+  account,
   editProfile,
   changePassword,
   privacySecurity,
   helpSupport,
-  about
+  about,
 }
 
-enum TranslationMode {
-  deafToHearing,
-  hearingToDeaf
-}
+enum TranslationMode { deafToHearing, hearingToDeaf }
 
-enum SignLanguage {
-  psl,
-}
+enum SignLanguage { psl }
 
 class Message {
   final String id;
@@ -67,6 +63,33 @@ class SavedPhrase {
     required this.category,
     required this.isFavorite,
   });
+}
+
+class SignEntry {
+  const SignEntry({
+    required this.id,
+    required this.word,
+    required this.category,
+    required this.difficulty,
+    required this.description,
+    this.mediaPath,
+  });
+
+  final String id;
+  final String word;
+  final String category;
+  final String difficulty;
+  final String description;
+  final String? mediaPath;
+
+  factory SignEntry.fromRow(Map<String, dynamic> row) => SignEntry(
+    id: row['id'] as String,
+    word: row['term'] as String,
+    category: row['category'] as String,
+    difficulty: row['difficulty'] as String,
+    description: row['description'] as String,
+    mediaPath: row['media_path'] as String?,
+  );
 }
 
 class ProfileData {

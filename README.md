@@ -8,8 +8,8 @@ Unisigner is a Flutter app prototype for exploring communication between deaf an
 
 - Onboarding flow, with completion saved on the device.
 - Home screen with shortcuts to translation and the dictionary.
-- Translator screen with camera preview, camera switching when multiple cameras are available, a simulated detection control, and an in-app translation history.
-- Dictionary screen with sample signs, category filtering, search, favorites, and sample saved phrases.
+- Translator screen with camera preview, camera switching when multiple cameras are available, simulated detection, and translation history. History stays in memory unless a signed-in user opts in to saving translated text.
+- Dictionary screen with category filtering, search, and saved phrases. Demo mode shows sample signs; backend mode reads published signs from Supabase and shows an empty state until reviewed PSL content is published.
 - Profile, profile editing, history, theme, help, and about screens.
 - Shared in-memory app state using Provider.
 
@@ -18,9 +18,9 @@ Unisigner is a Flutter app prototype for exploring communication between deaf an
 - Sign detection selects a random word from a fixed list; it does not analyze camera frames or recognize gestures.
 - Dictionary signs and several profile/statistics values are sample data.
 - Only PSL is defined as a sign language in the app.
-- Most app data is held in memory and resets when the app restarts. Only onboarding completion is persisted with `shared_preferences`.
+- Demo data is held in memory and resets when the app restarts. Onboarding completion is persisted with `shared_preferences`; signed-in users can persist saved phrases and opt-in translation text through Supabase.
 - Some controls are visual placeholders or have no implemented action. The password screen, for example, displays a success message without changing an account password.
-- There is no backend, account system, speech-to-text, text-to-speech, or translation model configured.
+- Supabase connection setup, a starter schema/RLS migration, account sign-in/creation, password reset/change, and profile repository wiring are present, but the app has not been connected to a live Supabase project yet. Speech-to-text, text-to-speech, and a translation model are not configured.
 - The existing widget test is still Flutter's counter template and does not test Unisigner behavior.
 
 ## Project structure
@@ -50,6 +50,53 @@ flutter pub get
 flutter run
 ```
 
+### Run with the backend foundation
+
+The app stays in demo mode if no Supabase settings are provided. Once you have a development Supabase project, run with its project URL and **publishable** key:
+
+```sh
+flutter run \
+  --dart-define=SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co \
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+```
+
+On PowerShell, you can put the command on one line:
+
+```powershell
+flutter run --dart-define=SUPABASE_URL=https://YOUR_PROJECT_ID.supabase.co --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLISHABLE_KEY
+```
+
+The initial schema migration is in `supabase/migrations/`. The Supabase CLI is pinned in `package.json` and `package-lock.json` so migration commands use the project version.
+
+For a local backend, install the CLI and start the local services (Docker Desktop must be running):
+
+```powershell
+npm install
+npx supabase start
+npx supabase db reset
+npx supabase status
+```
+
+Use the local **publishable** key printed by `supabase status` with this PowerShell command. Replace the placeholder with the publishable key only; do not copy the local secret key into the app.
+
+```powershell
+flutter run --dart-define=SUPABASE_URL=http://127.0.0.1:54321 --dart-define=SUPABASE_PUBLISHABLE_KEY=YOUR_LOCAL_PUBLISHABLE_KEY
+```
+
+To apply migrations to a hosted development project, authenticate with the CLI and link that project:
+
+```powershell
+npx supabase login
+npx supabase link --project-ref YOUR_DEVELOPMENT_PROJECT_REF
+npx supabase db push
+```
+
+`supabase login` opens a browser so you can sign in. The linked project also asks for its database password; enter it in the local prompt and do not commit it or place it in Flutter configuration. Then run Flutter with the project URL and publishable key as shown above for hosted values.
+
+Deploy the `delete-account` Edge Function with `npx supabase functions deploy delete-account` before using account deletion. It requires a signed-in user and uses server-managed credentials; **never put a service-role/secret key in Flutter or commit it to Git.**
+
+Backend implementation progress and remaining milestones are tracked in [`plan.md`](plan.md).
+
 To choose a connected device or emulator:
 
 ```sh
@@ -75,6 +122,7 @@ The current test suite is only a starter counter test, so passing it would not c
 - `shared_preferences` for onboarding completion.
 - `camera` for camera preview.
 - `lucide_icons_flutter` and `cupertino_icons` for icons.
+- `supabase_flutter` for the backend client (currently only initialized when configured).
 
 ## Next steps toward a usable translator
 

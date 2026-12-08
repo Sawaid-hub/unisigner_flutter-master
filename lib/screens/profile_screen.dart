@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../providers/app_state.dart';
 import '../models/types.dart';
+import '../backend/auth_repository.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -15,6 +16,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int _selectedView = 0; // 0: Profile, 1: Stats, 2: Settings
   bool _notifications = true;
   bool _soundEffects = true;
+
+  Future<void> _handleAccountAction() async {
+    final auth = context.read<AuthRepository?>();
+    if (auth?.currentUser == null) {
+      context.read<AppState>().setCurrentScreen(Screen.account);
+      return;
+    }
+
+    try {
+      await auth!.signOut();
+      if (mounted) {
+        setState(() {});
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('You are signed out.')));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not sign out. Please try again.'),
+          ),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +58,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           padding: const EdgeInsets.all(16),
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFF2563EB), Color(0xFF9333EA)], // blue-600 to purple-600
+              colors: [
+                Color(0xFF2563EB),
+                Color(0xFF9333EA),
+              ], // blue-600 to purple-600
             ),
           ),
           child: const Column(
@@ -47,10 +77,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               Text(
                 'Manage your account & settings',
-                style: TextStyle(
-                  color: Color(0xFFDBEAFE),
-                  fontSize: 12,
-                ),
+                style: TextStyle(color: Color(0xFFDBEAFE), fontSize: 12),
               ),
             ],
           ),
@@ -115,7 +142,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildContent(AppState appState, UserStats userStats, ProfileData profileData, List<Message> messages) {
+  Widget _buildContent(
+    AppState appState,
+    UserStats userStats,
+    ProfileData profileData,
+    List<Message> messages,
+  ) {
     switch (_selectedView) {
       case 0:
         return _buildProfileView(appState, userStats, profileData);
@@ -128,12 +160,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  Widget _buildProfileView(AppState appState, UserStats userStats, ProfileData profileData) {
+  Widget _buildProfileView(
+    AppState appState,
+    UserStats userStats,
+    ProfileData profileData,
+  ) {
     return Column(
       children: [
         Card(
           elevation: 1,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           child: Container(
             width: double.infinity,
             padding: const EdgeInsets.all(24),
@@ -161,7 +199,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: Center(
                       child: Text(
                         profileData.initials,
-                        style: const TextStyle(fontSize: 24, color: Colors.white, fontWeight: FontWeight.bold),
+                        style: const TextStyle(
+                          fontSize: 24,
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ),
@@ -169,7 +211,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 const SizedBox(height: 12),
                 Text(
                   profileData.name,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.black87),
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -183,16 +229,28 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onPressed: () {
                       appState.setCurrentScreen(Screen.editProfile);
                     },
-                    icon: const Icon(LucideIcons.user, size: 16, color: Colors.white),
-                    label: const Text('Edit Profile', style: TextStyle(color: Colors.white)),
+                    icon: const Icon(
+                      LucideIcons.user,
+                      size: 16,
+                      color: Colors.white,
+                    ),
+                    label: const Text(
+                      'Edit Profile',
+                      style: TextStyle(color: Colors.white),
+                    ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.transparent,
                       shadowColor: Colors.transparent,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                   ),
-                ).wrapWithGradient(const [Color(0xFF2563EB), Color(0xFF9333EA)]),
+                ).wrapWithGradient(const [
+                  Color(0xFF2563EB),
+                  Color(0xFF9333EA),
+                ]),
               ],
             ),
           ),
@@ -207,9 +265,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     children: [
-                      Text('${userStats.totalTranslations}', style: TextStyle(fontSize: 24, color: Colors.blue.shade600, fontWeight: FontWeight.bold)),
+                      Text(
+                        '${userStats.totalTranslations}',
+                        style: TextStyle(
+                          fontSize: 24,
+                          color: Colors.blue.shade600,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(height: 4),
-                      Text('Total Translations', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                      Text(
+                        'Total Translations',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -223,9 +294,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     children: [
-                      Text('${userStats.minutesUsed}', style: TextStyle(fontSize: 24, color: Colors.purple.shade600, fontWeight: FontWeight.bold)),
+                      Text(
+                        '${userStats.minutesUsed}',
+                        style: TextStyle(
+                          fontSize: 24,
+                          color: Colors.purple.shade600,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(height: 4),
-                      Text('Minutes Used', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                      Text(
+                        'Minutes Used',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -249,9 +333,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(LucideIcons.barChart3, size: 20, color: Colors.blue.shade600),
+                    Icon(
+                      LucideIcons.barChart3,
+                      size: 20,
+                      color: Colors.blue.shade600,
+                    ),
                     const SizedBox(width: 8),
-                    const Text('Usage Overview', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const Text(
+                      'Usage Overview',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -260,11 +351,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Expanded(
                       child: Container(
                         padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(8)),
+                        decoration: BoxDecoration(
+                          color: Colors.blue.shade50,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                         child: Column(
                           children: [
-                            Text('${userStats.totalTranslations}', style: TextStyle(fontSize: 24, color: Colors.blue.shade600, fontWeight: FontWeight.bold)),
-                            Text('Translations', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                            Text(
+                              '${userStats.totalTranslations}',
+                              style: TextStyle(
+                                fontSize: 24,
+                                color: Colors.blue.shade600,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              'Translations',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey.shade600,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -273,11 +380,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Expanded(
                       child: Container(
                         padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(color: Colors.amber.shade50, borderRadius: BorderRadius.circular(8)),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.shade50,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                         child: Column(
                           children: [
-                            Text('${userStats.minutesUsed}', style: TextStyle(fontSize: 24, color: Colors.amber.shade600, fontWeight: FontWeight.bold)),
-                            Text('Minutes', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                            Text(
+                              '${userStats.minutesUsed}',
+                              style: TextStyle(
+                                fontSize: 24,
+                                color: Colors.amber.shade600,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              'Minutes',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey.shade600,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -296,22 +419,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Recent Activity', style: TextStyle(fontWeight: FontWeight.bold)),
+                const Text(
+                  'Recent Activity',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
                 const SizedBox(height: 12),
-                ...messages.take(5).map((msg) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: Colors.grey.shade50, borderRadius: BorderRadius.circular(8)),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(child: Text(msg.translation, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14))),
-                            Text('${msg.timestamp.month}/${msg.timestamp.day}', style: TextStyle(fontSize: 12, color: Colors.grey.shade500)),
-                          ],
+                ...messages
+                    .take(5)
+                    .map(
+                      (msg) => Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade50,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  msg.translation,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 14),
+                                ),
+                              ),
+                              Text(
+                                '${msg.timestamp.month}/${msg.timestamp.day}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey.shade500,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    )),
+                    ),
               ],
             ),
           ),
@@ -331,13 +477,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(LucideIcons.globe, color: Colors.blue.shade600, size: 20),
+                    Icon(
+                      LucideIcons.globe,
+                      color: Colors.blue.shade600,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
-                    const Text('Language Settings', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const Text(
+                      'Language Settings',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
-                const Align(alignment: Alignment.centerLeft, child: Text('Preferred Sign Language', style: TextStyle(fontSize: 14))),
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Preferred Sign Language',
+                    style: TextStyle(fontSize: 14),
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -349,7 +508,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     child: DropdownButton<SignLanguage>(
                       isExpanded: true,
                       value: appState.selectedLanguage,
-                      items: SignLanguage.values.map((l) => DropdownMenuItem(value: l, child: Text(l.name.toUpperCase()))).toList(),
+                      items: SignLanguage.values
+                          .map(
+                            (l) => DropdownMenuItem(
+                              value: l,
+                              child: Text(l.name.toUpperCase()),
+                            ),
+                          )
+                          .toList(),
                       onChanged: (val) {
                         if (val != null) appState.setSelectedLanguage(val);
                       },
@@ -369,22 +535,41 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(LucideIcons.bell, color: Colors.purple.shade600, size: 20),
+                    Icon(
+                      LucideIcons.bell,
+                      color: Colors.purple.shade600,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
-                    const Text('Notifications', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const Text(
+                      'Notifications',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
                 SwitchListTile(
-                  title: const Text('Push Notifications', style: TextStyle(fontSize: 14)),
-                  subtitle: const Text('Receive daily reminders', style: TextStyle(fontSize: 12)),
+                  title: const Text(
+                    'Push Notifications',
+                    style: TextStyle(fontSize: 14),
+                  ),
+                  subtitle: const Text(
+                    'Receive daily reminders',
+                    style: TextStyle(fontSize: 12),
+                  ),
                   value: _notifications,
                   onChanged: (val) => setState(() => _notifications = val),
                   contentPadding: EdgeInsets.zero,
                 ),
                 SwitchListTile(
-                  title: const Text('Sound Effects', style: TextStyle(fontSize: 14)),
-                  subtitle: const Text('Play sounds for actions', style: TextStyle(fontSize: 12)),
+                  title: const Text(
+                    'Sound Effects',
+                    style: TextStyle(fontSize: 14),
+                  ),
+                  subtitle: const Text(
+                    'Play sounds for actions',
+                    style: TextStyle(fontSize: 12),
+                  ),
                   value: _soundEffects,
                   onChanged: (val) => setState(() => _soundEffects = val),
                   contentPadding: EdgeInsets.zero,
@@ -402,14 +587,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(LucideIcons.moon, color: Colors.indigo.shade600, size: 20),
+                    Icon(
+                      LucideIcons.moon,
+                      color: Colors.indigo.shade600,
+                      size: 20,
+                    ),
                     const SizedBox(width: 8),
-                    const Text('Appearance', style: TextStyle(fontWeight: FontWeight.bold)),
+                    const Text(
+                      'Appearance',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 16),
                 SwitchListTile(
-                  title: const Text('Dark Mode', style: TextStyle(fontSize: 14)),
+                  title: const Text(
+                    'Dark Mode',
+                    style: TextStyle(fontSize: 14),
+                  ),
                   value: appState.darkMode,
                   onChanged: (val) => appState.setDarkMode(val),
                   contentPadding: EdgeInsets.zero,
@@ -419,25 +614,60 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        _buildSettingsButton(LucideIcons.shield, 'Privacy & Security', () => appState.setCurrentScreen(Screen.privacySecurity)),
+        _buildSettingsButton(
+          LucideIcons.shield,
+          'Privacy & Security',
+          () => appState.setCurrentScreen(Screen.privacySecurity),
+        ),
         const SizedBox(height: 8),
-        _buildSettingsButton(LucideIcons.helpCircle, 'Help & Support', () => appState.setCurrentScreen(Screen.helpSupport)),
+        _buildSettingsButton(
+          LucideIcons.user,
+          'Account',
+          () => appState.setCurrentScreen(Screen.account),
+        ),
         const SizedBox(height: 8),
-        _buildSettingsButton(LucideIcons.info, 'About Unisigner', () => appState.setCurrentScreen(Screen.about)),
+        _buildSettingsButton(
+          LucideIcons.helpCircle,
+          'Help & Support',
+          () => appState.setCurrentScreen(Screen.helpSupport),
+        ),
+        const SizedBox(height: 8),
+        _buildSettingsButton(
+          LucideIcons.info,
+          'About Unisigner',
+          () => appState.setCurrentScreen(Screen.about),
+        ),
         const SizedBox(height: 16),
-        SizedBox(
+        _buildAccountActionButton(),
+      ],
+    );
+  }
+
+  Widget _buildAccountActionButton() {
+    final auth = context.watch<AuthRepository?>();
+    return StreamBuilder(
+      stream: auth?.authStateChanges,
+      builder: (context, snapshot) {
+        final signedIn = auth?.currentUser != null;
+        return SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
-            onPressed: () {},
-            icon: const Icon(LucideIcons.logOut, color: Colors.red),
-            label: const Text('Log Out', style: TextStyle(color: Colors.red)),
+            onPressed: _handleAccountAction,
+            icon: Icon(
+              signedIn ? LucideIcons.logOut : LucideIcons.logIn,
+              color: signedIn ? Colors.red : Colors.blue,
+            ),
+            label: Text(
+              signedIn ? 'Log Out' : 'Sign In or Create Account',
+              style: TextStyle(color: signedIn ? Colors.red : Colors.blue),
+            ),
             style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: Colors.red),
+              side: BorderSide(color: signedIn ? Colors.red : Colors.blue),
               padding: const EdgeInsets.symmetric(vertical: 16),
             ),
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 

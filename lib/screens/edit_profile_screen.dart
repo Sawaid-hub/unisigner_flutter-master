@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../providers/app_state.dart';
 import '../models/types.dart';
+import '../backend/auth_repository.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -30,33 +31,56 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
-  void _handleSave() {
-    final name = _nameController.text;
-    final email = _emailController.text;
-    
-    String initials = "U";
-    if (name.isNotEmpty) {
-      final parts = name.split(' ');
-      if (parts.length > 1) {
-        initials = '${parts[0][0]}${parts[1][0]}'.toUpperCase();
-      } else {
-        initials = name.substring(0, min(2, name.length)).toUpperCase();
+  Future<void> _handleSave() async {
+    final name = _nameController.text.trim();
+    final auth = context.read<AuthRepository?>();
+    final user = auth?.currentUser;
+    var email = _emailController.text.trim();
+
+    try {
+      if (user != null) {
+        final profiles = context.read<ProfileRepository?>();
+        if (profiles == null) {
+          throw StateError('Profile service is unavailable.');
+        }
+        final saved = await profiles.updateMyDisplayName(name);
+        email = user.email ?? email;
+        _nameController.text = saved['display_name'] as String? ?? name;
+      }
+
+      final parts = name.split(RegExp(r'\s+')).where((part) => part.isNotEmpty);
+      final initials = parts
+          .take(2)
+          .map((part) => part[0].toUpperCase())
+          .join();
+      if (!mounted) return;
+      context.read<AppState>().saveProfile(
+        ProfileData(
+          name: name,
+          email: email,
+          initials: initials.isEmpty ? 'U' : initials,
+        ),
+      );
+      context.read<AppState>().setCurrentScreen(Screen.profile);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is FormatException
+                  ? error.message
+                  : 'Could not save profile. Please try again.',
+            ),
+          ),
+        );
       }
     }
-
-    context.read<AppState>().saveProfile(ProfileData(
-      name: name,
-      email: email,
-      initials: initials,
-    ));
-    context.read<AppState>().setCurrentScreen(Screen.profile);
   }
-
-  int min(int a, int b) => a < b ? a : b;
 
   @override
   Widget build(BuildContext context) {
     final appState = context.watch<AppState>();
+    final auth = context.watch<AuthRepository?>();
 
     return Column(
       children: [
@@ -66,7 +90,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           padding: const EdgeInsets.all(16),
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [Color(0xFF2563EB), Color(0xFF9333EA)], // blue-600 to purple-600
+              colors: [
+                Color(0xFF2563EB),
+                Color(0xFF9333EA),
+              ], // blue-600 to purple-600
             ),
           ),
           child: Row(
@@ -89,10 +116,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   ),
                   Text(
                     'Update your information',
-                    style: TextStyle(
-                      color: Color(0xFFDBEAFE),
-                      fontSize: 12,
-                    ),
+                    style: TextStyle(color: Color(0xFFDBEAFE), fontSize: 12),
                   ),
                 ],
               ),
@@ -125,13 +149,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                   decoration: const BoxDecoration(
                                     shape: BoxShape.circle,
                                     gradient: LinearGradient(
-                                      colors: [Color(0xFF3B82F6), Color(0xFFA855F7)],
+                                      colors: [
+                                        Color(0xFF3B82F6),
+                                        Color(0xFFA855F7),
+                                      ],
                                     ),
                                   ),
                                   child: Center(
                                     child: Text(
                                       appState.profileData.initials,
-                                      style: const TextStyle(fontSize: 32, color: Colors.white, fontWeight: FontWeight.bold),
+                                      style: const TextStyle(
+                                        fontSize: 32,
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -141,14 +172,24 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 decoration: BoxDecoration(
                                   color: Colors.blue.shade600,
                                   shape: BoxShape.circle,
-                                  border: Border.all(color: Colors.white, width: 2),
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 2,
+                                  ),
                                 ),
-                                child: const Icon(LucideIcons.camera, color: Colors.white, size: 16),
+                                child: const Icon(
+                                  LucideIcons.camera,
+                                  color: Colors.white,
+                                  size: 16,
+                                ),
                               ),
                             ],
                           ),
                           const SizedBox(height: 12),
-                          const Text('Change profile picture', style: TextStyle(color: Colors.grey)),
+                          const Text(
+                            'Change profile picture',
+                            style: TextStyle(color: Colors.grey),
+                          ),
                         ],
                       ),
                     ),
@@ -163,27 +204,50 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Personal Information', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                          const Text(
+                            'Personal Information',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                           const SizedBox(height: 16),
-                          const Text('Full Name', style: TextStyle(color: Colors.grey, fontSize: 14)),
+                          const Text(
+                            'Full Name',
+                            style: TextStyle(color: Colors.grey, fontSize: 14),
+                          ),
                           const SizedBox(height: 8),
                           TextField(
                             controller: _nameController,
                             decoration: InputDecoration(
                               hintText: 'Enter your full name',
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 16),
-                          const Text('Email Address', style: TextStyle(color: Colors.grey, fontSize: 14)),
+                          const Text(
+                            'Email Address',
+                            style: TextStyle(color: Colors.grey, fontSize: 14),
+                          ),
                           const SizedBox(height: 8),
                           TextField(
                             controller: _emailController,
+                            enabled: auth?.currentUser == null,
                             decoration: InputDecoration(
                               hintText: 'Enter your email',
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
                             ),
                           ),
                         ],
@@ -200,13 +264,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Account Settings', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                          const Text(
+                            'Account Settings',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                           const SizedBox(height: 16),
-                          _buildSettingsButton('Change Password', () => appState.setCurrentScreen(Screen.changePassword)),
+                          _buildSettingsButton(
+                            'Change Password',
+                            () => appState.setCurrentScreen(
+                              Screen.changePassword,
+                            ),
+                          ),
                           const SizedBox(height: 8),
-                          _buildSettingsButton('Privacy Settings', () => appState.setCurrentScreen(Screen.privacySecurity)),
+                          _buildSettingsButton(
+                            'Privacy Settings',
+                            () => appState.setCurrentScreen(
+                              Screen.privacySecurity,
+                            ),
+                          ),
                           const SizedBox(height: 8),
-                          _buildSettingsButton('Notification Preferences', () {}),
+                          _buildSettingsButton(
+                            'Notification Preferences',
+                            () {},
+                          ),
                         ],
                       ),
                     ),
@@ -218,10 +301,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     children: [
                       Expanded(
                         child: OutlinedButton(
-                          onPressed: () => appState.setCurrentScreen(Screen.profile),
+                          onPressed: () =>
+                              appState.setCurrentScreen(Screen.profile),
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
                           ),
                           child: const Text('Cancel'),
                         ),
@@ -230,18 +316,29 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       Expanded(
                         child: Container(
                           decoration: BoxDecoration(
-                            gradient: const LinearGradient(colors: [Color(0xFF2563EB), Color(0xFF9333EA)]),
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF2563EB), Color(0xFF9333EA)],
+                            ),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: ElevatedButton.icon(
                             onPressed: _handleSave,
-                            icon: const Icon(LucideIcons.save, color: Colors.white, size: 16),
-                            label: const Text('Save Changes', style: TextStyle(color: Colors.white)),
+                            icon: const Icon(
+                              LucideIcons.save,
+                              color: Colors.white,
+                              size: 16,
+                            ),
+                            label: const Text(
+                              'Save Changes',
+                              style: TextStyle(color: Colors.white),
+                            ),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.transparent,
                               shadowColor: Colors.transparent,
                               padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                             ),
                           ),
                         ),

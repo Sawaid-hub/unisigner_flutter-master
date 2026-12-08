@@ -32,6 +32,13 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+/node_modules/
+
+# Local environment values may contain credentials. Keep example templates only.
+.env
+.env.*
+!.env.example
+supabase/.temp/
 
 # Symbolication related
 app.*.symbols

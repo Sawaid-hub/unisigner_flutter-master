@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'backend/backend_bootstrap.dart';
+import 'backend/auth_repository.dart';
+import 'backend/sign_catalog_repository.dart';
+import 'backend/saved_phrase_repository.dart';
+import 'backend/translation_repository.dart';
 import 'providers/app_state.dart';
 import 'models/types.dart';
 import 'widgets/bottom_nav.dart';
@@ -10,11 +16,54 @@ import 'screens/dictionary_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/edit_profile_screen.dart';
 import 'screens/sub_screens.dart';
+import 'screens/account_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final backendReady = await initializeBackend();
+
   runApp(
     MultiProvider(
-      providers: [ChangeNotifierProvider(create: (_) => AppState())],
+      providers: [
+        Provider<AuthRepository?>.value(
+          value: backendReady ? AuthRepository(Supabase.instance.client) : null,
+        ),
+        Provider<ProfileRepository?>.value(
+          value: backendReady
+              ? ProfileRepository(Supabase.instance.client)
+              : null,
+        ),
+        Provider<SavedPhraseStore?>.value(
+          value: backendReady
+              ? SavedPhraseRepository(Supabase.instance.client)
+              : null,
+        ),
+        Provider<SignCatalogStore?>.value(
+          value: backendReady
+              ? SignCatalogRepository(Supabase.instance.client)
+              : null,
+        ),
+        Provider<UserPreferencesStore?>.value(
+          value: backendReady
+              ? UserPreferencesRepository(Supabase.instance.client)
+              : null,
+        ),
+        Provider<TranslationHistoryStore?>.value(
+          value: backendReady
+              ? TranslationHistoryRepository(Supabase.instance.client)
+              : null,
+        ),
+        ChangeNotifierProvider(
+          create: (context) => AppState(
+            authRepository: context.read<AuthRepository?>(),
+            profileRepository: context.read<ProfileRepository?>(),
+            signCatalogStore: context.read<SignCatalogStore?>(),
+            savedPhraseStore: context.read<SavedPhraseStore?>(),
+            userPreferencesStore: context.read<UserPreferencesStore?>(),
+            translationHistoryStore: context.read<TranslationHistoryStore?>(),
+          ),
+        ),
+      ],
       child: const UnisignerApp(),
     ),
   );
@@ -76,6 +125,9 @@ class AppContainer extends StatelessWidget {
         break;
       case Screen.profile:
         currentScreenWidget = const ProfileScreen();
+        break;
+      case Screen.account:
+        currentScreenWidget = const AccountScreen();
         break;
       case Screen.editProfile:
         currentScreenWidget = const EditProfileScreen();

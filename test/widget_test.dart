@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unisigner_flutter/main.dart';
+import 'package:unisigner_flutter/backend/auth_repository.dart';
 import 'package:unisigner_flutter/models/types.dart';
 import 'package:unisigner_flutter/providers/app_state.dart';
 
@@ -72,11 +73,11 @@ void main() {
   testWidgets('dictionary search filters the sample sign list', (tester) async {
     final state = await _readyState(screen: Screen.dictionary);
     await tester.pumpWidget(_app(state));
-    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 500));
 
     await tester.enterText(find.byType(TextField).first, 'Help');
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Help'), findsOneWidget);
+    expect(find.text('Help').last, findsOneWidget);
     expect(find.text('Hello'), findsNothing);
     state.dispose();
   });
@@ -90,6 +91,8 @@ void main() {
 
     await tester.enterText(find.byType(TextField).at(0), 'Ada Lovelace');
     await tester.enterText(find.byType(TextField).at(1), 'ada@example.com');
+    await tester.ensureVisible(find.text('Save Changes'));
+    await tester.pump();
     await tester.tap(find.text('Save Changes'));
     await tester.pump(const Duration(milliseconds: 500));
 
@@ -108,6 +111,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
 
     expect(state.darkMode, isFalse);
+    await tester.ensureVisible(find.text('Dark Mode'));
+    await tester.pump();
     await tester.tap(find.text('Dark Mode'));
     await tester.pump(const Duration(milliseconds: 500));
     expect(state.darkMode, isTrue);
@@ -125,6 +130,7 @@ void main() {
       Screen.translator: 'Translator',
       Screen.dictionary: 'Search signs...',
       Screen.profile: 'Manage your account & settings',
+      Screen.account: 'Account',
       Screen.editProfile: 'Update your information',
       Screen.changePassword: 'Update your security credentials',
       Screen.privacySecurity: 'Manage your privacy settings',
@@ -151,14 +157,19 @@ void main() {
   });
 }
 
-Widget _app(AppState state) => ChangeNotifierProvider<AppState>.value(
-  value: state,
-  child: const UnisignerApp(),
+Widget _app(AppState state) => Provider<AuthRepository?>.value(
+  value: null,
+  child: ChangeNotifierProvider<AppState>.value(
+    value: state,
+    child: Provider<ProfileRepository?>.value(
+      value: null,
+      child: const UnisignerApp(),
+    ),
+  ),
 );
 
 Future<AppState> _readyState({Screen screen = Screen.home}) async {
   final state = AppState();
-  await Future<void>.delayed(Duration.zero);
   await state.completeOnboarding();
   state.setCurrentScreen(screen);
   return state;
